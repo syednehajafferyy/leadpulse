@@ -1,6 +1,4 @@
-/**
- * Phase 0 strict-TypeScript scaffold entry point.
- * Replaced by full Express bootstrap (app.ts + server.ts) in Phase 1.
- */
-export const LEADPULSE_API_VERSION = 'v1' as const;
-
+export { createApp, type CreateAppDependencies } from './app';
+export { loadEnv, parseEnv, getEnv, EnvValidationError, type AppEnv } from './config/env';
+export { createRedisManager, type RedisManager, type RedisHealthResult } from './config/redis';
+export { ApiError } from './utils/ApiError';

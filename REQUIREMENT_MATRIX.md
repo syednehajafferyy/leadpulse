@@ -35,7 +35,7 @@
 - **Security Implications:** Eliminates unsafe type coercions that could mask `undefined` auth contexts, null workspace checks, or malformed external payloads.
 - **Required Tests:** `npx tsc --noEmit` in both `/backend` and `/frontend`; static audit grep confirming zero `any` escapes in `src/`.
 - **Demonstration:** Execute `npm run typecheck` and `npm run build` in root, backend, and frontend with exit code `0`.
-- **Status:** `IN_PROGRESS` *(Phase 0 verified: `backend/tsconfig.json` and `frontend/tsconfig.app.json` enforce `strict`, `noImplicitAny`, `strictNullChecks`; baseline `npm run typecheck` and `npm run build` exited `0`.)*
+- **Status:** `IN_PROGRESS` *(Phase 1 verified: `backend/src` and `backend/tests` pass `tsc --noEmit` with `strict: true`, zero `any`, zero `@ts-ignore`, zero unsafe casts; frontend portal still ahead in Phase 8.)*
 
 #### `REQ-02`: Clean Layered Backend Architecture & Required Folder Structure
 - **Exact Functionality Required:** Strict `routes -> middlewares -> controllers -> services -> models/repositories` layering with **zero SQL/ORM queries inside route files** and HTTP-transport-only controllers. Required directory structure under `/backend`: `prisma/`, `src/config/`, `src/controllers/`, `src/services/`, `src/models/`, `src/routes/`, `src/middlewares/`, `src/types/`, `src/utils/`, `tests/`.
@@ -53,7 +53,7 @@
 - **Security Implications:** Enforces clear trust boundaries so authorization, validation, and tenant scoping cannot be bypassed inside route definitions.
 - **Required Tests:** Unit tests mocking `models/` layer independently from `services/`; code inspection verifying zero Prisma imports in `src/routes/` or `src/controllers/`.
 - **Demonstration:** Directory tree inspection and import-boundary audit.
-- **Status:** `NOT_STARTED`
+- **Status:** `IN_PROGRESS` *(Phase 1 verified: `src/config`, `src/middlewares`, `src/types`, `src/utils`, `app.ts`, `server.ts` created cleanly with zero Prisma/SQL queries; controllers/services/models/routes arrive in Phases 2–6.)*
 
 #### `REQ-03`: Fail-Fast Zod `.env` Validation & `.env.example`
 - **Exact Functionality Required:** Validate `NODE_ENV`, `PORT`, `DATABASE_URL`, `REDIS_URL`, `JWT_ACCESS_SECRET`, `JWT_REFRESH_SECRET`, `CORS_ORIGINS`, `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, and `PAGESPEED_API_KEY` (plus `FRONTEND_URL`, `SMTP_FROM`) at server startup using Zod. Fail fast with explicit field errors if any required variable is missing or malformed. Ship clean `.env.example`.
@@ -64,7 +64,7 @@
 - **Security Implications:** Prevents insecure fallback secrets (e.g., weak JWT secrets < 32 chars) and prevents silent misconfiguration of Stripe/SMTP in production.
 - **Required Tests:** Unit tests verifying `parseEnv()` throws descriptive Zod error on missing/short secrets or invalid URLs/ports and parses valid env cleanly.
 - **Demonstration:** Boot server without required env var to demonstrate fail-fast exit; boot with valid `.env` to demonstrate clean startup.
-- **Status:** `NOT_STARTED`
+- **Status:** `VERIFIED` *(Phase 1 verified: `backend/src/config/env.ts` validates required core vars and optional-in-dev/required-in-prod external credentials via Zod; 8/8 tests passing in `backend/tests/unit/env.test.ts`.)*
 
 #### `REQ-04`: Strict Dynamic CORS Configuration
 - **Exact Functionality Required:** Dynamically whitelist allowed frontend origins parsed from `CORS_ORIGINS` (comma-separated), enable `credentials: true` for HttpOnly refresh cookies, restrict allowed HTTP methods to `GET, POST, PATCH, DELETE, OPTIONS`, and restrict allowed headers (`Content-Type`, `Authorization`, `X-Request-Id`). Reject unlisted origins.
@@ -75,7 +75,7 @@
 - **Security Implications:** Prevents cross-origin credentialed CSRF/data-exfiltration; avoids wildcard `*` with `credentials: true`.
 - **Required Tests:** Integration test verifying `Access-Control-Allow-Origin` + `Access-Control-Allow-Credentials: true` for whitelisted origin, and rejection/absence of allow header for unauthorized origin.
 - **Demonstration:** Preflight `OPTIONS` and credentialed `POST /api/v1/auth/refresh` from allowed vs. disallowed origins.
-- **Status:** `NOT_STARTED`
+- **Status:** `VERIFIED` *(Phase 1 verified: `backend/src/config/cors.ts` dynamically whitelists `CORS_ORIGINS` with `credentials: true` and restricted methods/headers; verified in `backend/tests/unit/app.foundation.test.ts`.)*
 
 ---
 
@@ -291,7 +291,7 @@
 - **Security Implications:** Strict `.strict()` / stripped unknown properties prevent mass-assignment attacks (e.g. injecting `role: 'ADMIN'` or `workspaceId` in `PATCH`/`POST` bodies).
 - **Required Tests:** Unit tests for `validate.middleware.ts` and schema edge cases; Supertest tests sending invalid UUIDs, negative limits, extra unknown fields, invalid emails -> `422`.
 - **Demonstration:** Send malformed request in Swagger UI to inspect standardized `422` field-level validation details.
-- **Status:** `NOT_STARTED`
+- **Status:** `IN_PROGRESS` *(Phase 1 verified: `backend/src/middlewares/validate.middleware.ts` validates `params`/`query`/`body` and verified in `validate.middleware.test.ts`; route-level schemas arrive in Phases 3–6.)*
 
 #### `REQ-20`: Centralized Error Handling Middleware
 - **Exact Functionality Required:** Catch `ApiError`, `ZodError`, JWT errors (`JsonWebTokenError`, `TokenExpiredError`), Prisma errors (`P2002`, `P2025`, `P2003`), `SyntaxError` (bad JSON), and unknown errors in one terminal `error.middleware.ts`, returning `{ success: false, error: { code, message, details }, requestId }`. All async route handlers wrapped with `asyncHandler.ts`.
@@ -302,7 +302,7 @@
 - **Security Implications:** Never leaks stack traces, SQL queries, or internal env values in `production` error responses.
 - **Required Tests:** Unit tests feeding each error class (`ApiError`, `ZodError`, `TokenExpiredError`, Prisma `P2002`/`P2025`, generic `Error`) through `error.middleware.ts` verifying exact status code, payload structure, and `requestId`.
 - **Demonstration:** Trigger 400, 401, 403, 404, 409, 422, 429, 502 responses and confirm identical envelope format.
-- **Status:** `NOT_STARTED`
+- **Status:** `VERIFIED` *(Phase 1 verified: `error.middleware.ts`, `ApiError.ts`, `asyncHandler.ts` handle `ApiError`, `ZodError`, JWT errors, Prisma `P2002`/`P2025`/`P2003`, bad JSON, payload too large, and unknown 500s; 6/6 tests passing in `error.middleware.test.ts`.)*
 
 #### `REQ-21`: Accurate HTTP Status Codes Across All Endpoints
 - **Exact Functionality Required:** Consistent semantic HTTP status usage: `200` (OK), `201` (Created), `204` (No Content on DELETE), `400` (Bad Request / bad JSON / bad Stripe sig / unaudited email), `401` (Unauthorized / expired or reused token), `403` (Forbidden RBAC / unassigned agent / insufficient credits), `404` (Not Found / cross-workspace), `409` (Conflict duplicate email/domain), `422` (Zod validation failure), `429` (Rate limit exceeded), `502` (Upstream PageSpeed / SMTP / Stripe failure).
@@ -328,7 +328,7 @@
 - **Security Implications:** Mitigates clickjacking, MIME sniffing, XSS vectors, and large-body memory DoS attacks.
 - **Required Tests:** Supertest test checking `x-content-type-options: nosniff`, `x-frame-options` / CSP headers, and rejection of >100kb JSON body.
 - **Demonstration:** Inspect response headers via `curl -I` / Supertest.
-- **Status:** `NOT_STARTED`
+- **Status:** `VERIFIED` *(Phase 1 verified: `helmet()` and `express.json({ limit: '100kb' })` wired in `app.ts`; verified in `app.foundation.test.ts` including `x-content-type-options: nosniff` and `413 PAYLOAD_TOO_LARGE`.)*
 
 #### `REQ-23`: Redis-Backed Route-Specific Rate Limiting
 - **Exact Functionality Required:** Strict rate limiters returning `429 Too Many Requests` (in standardized error JSON + `Retry-After` header):
@@ -343,7 +343,7 @@
 - **Security Implications:** Prevents credential stuffing on login and API bill exhaustion on PageSpeed/audit routes.
 - **Required Tests:** Unit/integration test exceeding auth limiter threshold and verifying `429` JSON response envelope.
 - **Demonstration:** Burst requests against `/api/v1/auth/login` showing `429 Too Many Requests`.
-- **Status:** `NOT_STARTED`
+- **Status:** `IN_PROGRESS` *(Phase 1 verified: `rateLimit.middleware.ts` implemented with `RedisRateLimitStore` + explicit `MemoryRateLimitStore` fallback + `auth`/`audit`/`api` factories; 5/5 tests passing in `rateLimit.middleware.test.ts`; auth/audit route wiring arrives in Phases 3–5.)*
 
 #### `REQ-24`: Input Sanitization (XSS) & SSRF + DNS Rebinding Prevention
 - **Exact Functionality Required:**
@@ -360,7 +360,7 @@
 - **Security Implications:** Blocks AWS/GCP/Azure metadata SSRF (`169.254.169.254`), internal Redis/Postgres probing (`127.0.0.1:5432`, `127.0.0.1:6379`), and DNS rebinding TOCTOU bypasses.
 - **Required Tests:** Comprehensive unit tests covering `localhost`, `127.0.0.1`, `0.0.0.0`, `10.0.0.1`, `172.16.5.4`, `192.168.1.1`, `169.254.169.254`, `::1`, `::ffff:127.0.0.1`, `fc00::1`, DNS resolver returning private IP for public-looking hostname -> all blocked with `400`/`422`; XSS payload `<script>alert(1)</script>` sanitized.
 - **Demonstration:** Attempt to create/audit `127.0.0.1` or `169.254.169.254` or `localhost` -> rejected immediately.
-- **Status:** `NOT_STARTED`
+- **Status:** `IN_PROGRESS` *(Phase 1 verified: `backend/src/utils/sanitize.ts` XSS/HTML/header sanitization implemented and verified by 3/3 tests in `sanitize.test.ts`; SSRF + DNS rebinding prevention arrives in Phase 5.)*
 
 #### `REQ-25`: 24-Hour Redis Audit Caching with Role-Gated `forceRefresh`
 - **Exact Functionality Required:** Cache domain audit payloads in Redis under exact key `audit:domain:{hostname}` with TTL `86400` seconds (24 hours). Repeat audits return cached payload in `<15ms` without hitting PageSpeed or target SSL/HTTP endpoints, returning `fromCache: true`. Support `?forceRefresh=true` query param exclusively for `ADMIN` and `MANAGER` (returns `403` for `AGENT`) to bypass and overwrite cache.
@@ -386,7 +386,7 @@
 - **Security Implications:** Guarantees secrets/PII credentials never leak into stdout/log aggregators.
 - **Required Tests:** Unit test writing a log entry containing `password`, `authorization`, `cookie`, and `refreshToken` into an in-memory Pino stream and asserting all sensitive values are replaced with `[REDACTED]`.
 - **Demonstration:** Show structured JSON logs from live requests with `requestId` and `[REDACTED]` auth/cookie headers.
-- **Status:** `NOT_STARTED`
+- **Status:** `VERIFIED` *(Phase 1 verified: `logger.ts` + `requestId.middleware.ts` wired in `app.ts`; verified in `logger.redaction.test.ts` and `requestId.middleware.test.ts`.)*
 
 #### `REQ-27`: Automated Unit & Supertest Integration Test Suites
 - **Exact Functionality Required:** Vitest unit tests + Supertest API integration suites runnable via `npm test`:
@@ -399,7 +399,7 @@
 - **Security Implications:** Verifies every security invariant (RBAC, isolation, SSRF, webhook HMAC, token reuse revocation, redaction) automatically on every change.
 - **Required Tests:** `npm test` executes full suite with 100% pass rate and zero skipped tests.
 - **Demonstration:** Run `npm test` and inspect complete Vitest output.
-- **Status:** `NOT_STARTED`
+- **Status:** `IN_PROGRESS` *(Phase 1 verified: 9 unit test files / 38 tests passing with zero external dependencies; Phases 3–8 add remaining unit & Supertest integration suites.)*
 
 #### `REQ-28`: Live Swagger / OpenAPI 3.0 Documentation (`/api/docs`)
 - **Exact Functionality Required:** Interactive Swagger UI served at `/api/docs` (plus raw OpenAPI JSON at `/api/docs.json` and exported Postman collection optional bonus) with OpenAPI 3.0 specification, `bearerAuth` JWT security scheme, and complete documentation of all `/api/v1/*` endpoints, query parameters, request schemas, and standardized success/error responses.
