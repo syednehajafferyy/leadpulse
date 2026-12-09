@@ -12,8 +12,9 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "db:generate": "prisma generate",
-    "db:migrate": "prisma migrate deploy",
-    "db:migrate:dev": "prisma migrate dev",
+    "db:verify-target": "tsx prisma/verify-db-target.ts",
+    "db:migrate": "tsx prisma/verify-db-target.ts && prisma migrate deploy",
+    "db:migrate:dev": "tsx prisma/verify-db-target.ts && prisma migrate dev",
     "db:seed": "tsx prisma/seed.ts"
   },
   "dependencies": {

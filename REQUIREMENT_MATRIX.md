@@ -53,7 +53,7 @@
 - **Security Implications:** Enforces clear trust boundaries so authorization, validation, and tenant scoping cannot be bypassed inside route definitions.
 - **Required Tests:** Unit tests mocking `models/` layer independently from `services/`; code inspection verifying zero Prisma imports in `src/routes/` or `src/controllers/`.
 - **Demonstration:** Directory tree inspection and import-boundary audit.
-- **Status:** `IN_PROGRESS` *(Phase 1 verified: `src/config`, `src/middlewares`, `src/types`, `src/utils`, `app.ts`, `server.ts` created cleanly with zero Prisma/SQL queries; controllers/services/models/routes arrive in Phases 2–6.)*
+- **Status:** `IN_PROGRESS` *(Phase 2 verified: `src/config/prisma.ts`, `prisma/schema.prisma`, `src/models/*` added cleanly with zero Prisma imports outside `src/config/prisma.ts` and `src/models/`; controllers/services/routes arrive in Phases 3–6.)*
 
 #### `REQ-03`: Fail-Fast Zod `.env` Validation & `.env.example`
 - **Exact Functionality Required:** Validate `NODE_ENV`, `PORT`, `DATABASE_URL`, `REDIS_URL`, `JWT_ACCESS_SECRET`, `JWT_REFRESH_SECRET`, `CORS_ORIGINS`, `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, and `PAGESPEED_API_KEY` (plus `FRONTEND_URL`, `SMTP_FROM`) at server startup using Zod. Fail fast with explicit field errors if any required variable is missing or malformed. Ship clean `.env.example`.
@@ -152,7 +152,7 @@
 - **Security Implications:** Referential integrity prevents orphaned tokens/reports; `CHECK`/transactional guards prevent negative `auditCredits`.
 - **Required Tests:** `npx prisma validate`, `npm run db:migrate`, schema inspection tests verifying cascade deletes and unique constraints.
 - **Demonstration:** Inspect `schema.prisma` + generated SQL migration files.
-- **Status:** `NOT_STARTED`
+- **Status:** `IN_PROGRESS` *(Phase 2 code complete: `schema.prisma` validated, Prisma Client generated, `20261209000000_init/migration.sql` generated, `src/config/prisma.ts` + `src/models/*` built & unit-tested; live migration deployment against `leadpulse`/`leadpulse_test` pending `backend/.env` creation.)*
 
 #### `REQ-10`: Explicit Composite & Lookup Indexes
 - **Exact Functionality Required:** Define all required indexes explicitly in `schema.prisma` and verify in SQL migrations:
@@ -169,7 +169,7 @@
 - **Security Implications:** Prevents full-table scans under search/pagination load (DoS resilience) and guarantees atomic uniqueness on `WebhookEvent.externalEventId`.
 - **Required Tests:** Inspect generated SQL migration file + verify index existence via PostgreSQL `pg_indexes` query during DB verification.
 - **Demonstration:** Show `migration.sql` `CREATE INDEX` statements and explain query-plan rationale in `README.md`.
-- **Status:** `NOT_STARTED`
+- **Status:** `IN_PROGRESS` *(Phase 2 verified in DDL: all required indexes present in `schema.prisma` and `20261209000000_init/migration.sql`; live `pg_indexes` confirmation pending `npm run db:migrate` once `backend/.env` exists.)*
 
 #### `REQ-11`: Versioned Migrations & Idempotent Seed Script (`db:migrate`, `db:seed`)
 - **Exact Functionality Required:** `npm run db:migrate` applies versioned SQL migrations cleanly against the local Windows PostgreSQL 17 database (`leadpulse`); `npm run db:seed` idempotently creates default workspace (`LeadPulse Demo Agency`, 25 starter credits), credentials for `ADMIN`, `MANAGER`, and `AGENT`, plus **15 realistic B2B leads** across varied statuses (`NEW`, `AUDITED`, `CONTACTED`, `CONVERTED`), scores, and agent assignments (plus sample historical audit reports for already-audited leads).
@@ -180,7 +180,7 @@
 - **Security Implications:** Seed credentials clearly marked as demo/dev-only; password hashes generated via real hashing helper (12 rounds).
 - **Required Tests:** Execute `npm run db:migrate` and `npm run db:seed` twice against local PostgreSQL 17 and verify exact row counts (3 users, 15 leads).
 - **Demonstration:** Verify `postgresql-x64-17` is running, execute `npm run db:migrate`, `npm run db:seed`, then query `/api/v1/leads`.
-- **Status:** `NOT_STARTED`
+- **Status:** `IN_PROGRESS` *(Phase 2 code complete: versioned SQL migration, DB target safety guard `verify-db-target.ts` enforcing `leadpulse`/`leadpulse_test` only, and idempotent `seed.ts` for 3 role users + 15 B2B leads implemented and strict-typechecked; live execution blocked only on creating `backend/.env` with local PostgreSQL password.)*
 
 ---
 
@@ -399,7 +399,7 @@
 - **Security Implications:** Verifies every security invariant (RBAC, isolation, SSRF, webhook HMAC, token reuse revocation, redaction) automatically on every change.
 - **Required Tests:** `npm test` executes full suite with 100% pass rate and zero skipped tests.
 - **Demonstration:** Run `npm test` and inspect complete Vitest output.
-- **Status:** `IN_PROGRESS` *(Phase 1 verified: 9 unit test files / 38 tests passing with zero external dependencies; Phases 3–8 add remaining unit & Supertest integration suites.)*
+- **Status:** `IN_PROGRESS` *(Phase 2 verified: 11 unit test files / 44 tests passing with zero external dependencies; live DB & Supertest integration suites arrive in Phases 3–7.)*
 
 #### `REQ-28`: Live Swagger / OpenAPI 3.0 Documentation (`/api/docs`)
 - **Exact Functionality Required:** Interactive Swagger UI served at `/api/docs` (plus raw OpenAPI JSON at `/api/docs.json` and exported Postman collection optional bonus) with OpenAPI 3.0 specification, `bearerAuth` JWT security scheme, and complete documentation of all `/api/v1/*` endpoints, query parameters, request schemas, and standardized success/error responses.
