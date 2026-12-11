@@ -1,7 +1,11 @@
 import 'dotenv/config';
 import { createApp } from './app';
 import { EnvValidationError, loadEnv } from './config/env';
+import { disconnectPrisma, getPrismaClient } from './config/prisma';
 import { createRedisManager } from './config/redis';
+import { createModels } from './models';
+import { createApiV1Router } from './routes';
+import { assertAllowedDatabaseTarget } from './utils/dbSafety';
 import { createLogger } from './utils/logger';
 
 async function bootstrap(): Promise<void> {
@@ -18,6 +22,17 @@ async function bootstrap(): Promise<void> {
   }
 
   const logger = createLogger({ level: env.LOG_LEVEL });
+
+  if (env.NODE_ENV !== 'production') {
+    const target = assertAllowedDatabaseTarget(env.DATABASE_URL);
+    logger.info(
+      { host: target.host, port: target.port, database: target.database, schema: target.schema },
+      'Verified allowed local PostgreSQL database target',
+    );
+  }
+
+  const prisma = getPrismaClient(env.DATABASE_URL);
+  const models = createModels(prisma);
   const redis = createRedisManager({ redisUrl: env.REDIS_URL, logger });
 
   const redisConnected = await redis.connect();
@@ -28,7 +43,8 @@ async function bootstrap(): Promise<void> {
     );
   }
 
-  const app = createApp({ env, redis, logger });
+  const apiRouter = createApiV1Router({ env, models, redis, logger });
+  const app = createApp({ env, redis, logger, apiRouter });
 
   const server = app.listen(env.PORT, () => {
     logger.info(
@@ -45,8 +61,11 @@ async function bootstrap(): Promise<void> {
   const shutdown = (signal: string): void => {
     logger.info({ signal }, 'Graceful shutdown initiated');
     server.close(() => {
-      void redis.disconnect().finally(() => {
-        logger.info('Server and Redis connections closed cleanly');
+      void Promise.all([
+        redis.disconnect(),
+        disconnectPrisma(prisma, logger),
+      ]).finally(() => {
+        logger.info('Server, database, and Redis connections closed cleanly');
         process.exit(0);
       });
     });
@@ -57,4 +76,3 @@ async function bootstrap(): Promise<void> {
 }
 
 void bootstrap();
-

@@ -53,7 +53,7 @@
 - **Security Implications:** Enforces clear trust boundaries so authorization, validation, and tenant scoping cannot be bypassed inside route definitions.
 - **Required Tests:** Unit tests mocking `models/` layer independently from `services/`; code inspection verifying zero Prisma imports in `src/routes/` or `src/controllers/`.
 - **Demonstration:** Directory tree inspection and import-boundary audit.
-- **Status:** `IN_PROGRESS` *(Phase 2 verified: `src/config/prisma.ts`, `prisma/schema.prisma`, `src/models/*` added cleanly with zero Prisma imports outside `src/config/prisma.ts` and `src/models/`; controllers/services/routes arrive in Phases 3–6.)*
+- **Status:** `IN_PROGRESS` *(Phase 3 verified: `auth` & `user` routes, controllers, services, schemas, and `auth`/`rbac` middlewares implemented cleanly with `0` Prisma imports in `src/routes/` or `src/controllers/`; lead/audit/billing modules arrive in Phases 4–6.)*
 
 #### `REQ-03`: Fail-Fast Zod `.env` Validation & `.env.example`
 - **Exact Functionality Required:** Validate `NODE_ENV`, `PORT`, `DATABASE_URL`, `REDIS_URL`, `JWT_ACCESS_SECRET`, `JWT_REFRESH_SECRET`, `CORS_ORIGINS`, `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, and `PAGESPEED_API_KEY` (plus `FRONTEND_URL`, `SMTP_FROM`) at server startup using Zod. Fail fast with explicit field errors if any required variable is missing or malformed. Ship clean `.env.example`.
@@ -90,7 +90,7 @@
 - **Security Implications:** Timing-safe password verification; generic invalid-credentials message (`401`) preventing email enumeration on login; `409 Conflict` on duplicate registration email; `passwordHash` omitted at both Prisma query and DTO mapper layers.
 - **Required Tests:** Unit tests for password hashing/verification & DTO sanitization; Supertest tests for register (`201`), duplicate register (`409`), login (`200`), bad password (`401`), inactive user (`403`/`401`), and assertion that `passwordHash` is absent from response JSON.
 - **Demonstration:** Register new workspace account, log in as seeded `ADMIN`/`MANAGER`/`AGENT`, verify `passwordHash` never appears in network payload.
-- **Status:** `NOT_STARTED`
+- **Status:** `VERIFIED` *(Phase 3 verified: `POST /api/v1/auth/register`, `POST /api/v1/auth/login`, `GET /api/v1/auth/me` with `bcryptjs` 12 rounds, zero `passwordHash` leakage, `409` duplicate email, `401` generic invalid credentials, `403` inactive user; verified by unit tests & `auth.integration.test.ts` on `leadpulse_test`.)*
 
 #### `REQ-06`: JWT Access Token + Refresh Token Rotation & Reuse Detection
 - **Exact Functionality Required:**
@@ -105,7 +105,7 @@
 - **Security Implications:** Prevents XSS token theft (refresh token inaccessible to JS; access token held in memory); limits stolen refresh token window via rotation + reuse family revocation.
 - **Required Tests:** Unit tests for JWT signing/verification & token hashing; Supertest integration tests for login cookie flags (`HttpOnly`, `SameSite=Strict`), refresh rotation issuing new cookie & invalidating old cookie, **replay of rotated refresh token triggering full family revocation (`401`)**, and logout revoking refresh token.
 - **Demonstration:** Inspect `Set-Cookie` headers, refresh token flow, replay old cookie to trigger `401` family revocation, and confirm browser silent refresh on expired access token.
-- **Status:** `NOT_STARTED`
+- **Status:** `VERIFIED` *(Phase 3 backend verified: 15m Access JWT, 7d Refresh JWT hashed with SHA-256 in PostgreSQL, `HttpOnly`/`SameSite=Strict`/env-aware `Secure` cookie on `/api/v1/auth`, atomic CAS rotation, token-family reuse detection (`401 TOKEN_REUSE_DETECTED`), and logout revocation verified in `auth.helpers.test.ts` and `auth.integration.test.ts` on `leadpulse_test`. Frontend interceptor tracked separately under `REQ-29`.)*
 
 #### `REQ-07`: Role-Based Access Control (RBAC) Middleware
 - **Exact Functionality Required:** Typed `authorizeRoles(...roles: UserRole[])` middleware enforcing 3 roles:
@@ -119,7 +119,7 @@
 - **Security Implications:** Strict server-side enforcement (UI hiding is cosmetic only); every protected route pairs `authenticate` + `authorizeRoles(...)`.
 - **Required Tests:** Unit tests on `authorizeRoles` (allowed role passes, disallowed role throws `403`, missing `req.user` throws `401`); Supertest integration matrix testing `ADMIN`, `MANAGER`, and `AGENT` across restricted endpoints expecting `403`.
 - **Demonstration:** Log in sequentially as `AGENT`, `MANAGER`, and `ADMIN` to prove UI + API `403` enforcement on delete, bulk audit, billing, and forceRefresh.
-- **Status:** `NOT_STARTED`
+- **Status:** `IN_PROGRESS` *(Phase 3 verified: `authorizeRoles(...)` RBAC middleware implemented and verified via `rbac.middleware.test.ts` and `/api/v1/users` `ADMIN`/`MANAGER`/`AGENT` integration tests on `leadpulse_test`; lead/audit/billing RBAC bindings arrive in Phases 4–6.)*
 
 #### `REQ-08`: Multi-Tenant Workspace Isolation & Agent Assignment Scoping
 - **Exact Functionality Required:** Every lead, audit report, webhook event, credit balance, and user query is strictly scoped by `req.user.workspaceId`. Cross-workspace resource access returns `404 Not Found` (preventing cross-tenant ID existence leaks). `AGENT` access to a lead in the same workspace not assigned to them returns `403 Forbidden`.
@@ -130,7 +130,7 @@
 - **Security Implications:** Eliminates IDOR (Insecure Direct Object Reference) both across tenants and across agents within the same workspace.
 - **Required Tests:** Integration tests creating a second workspace (`Workspace B`) and asserting `Workspace A` ADMIN cannot read, audit, email, patch, or delete `Workspace B` leads (`404`), and `AGENT` cannot read/audit unassigned leads in their own workspace (`403`).
 - **Demonstration:** Automated Supertest isolation suite passing.
-- **Status:** `NOT_STARTED`
+- **Status:** `IN_PROGRESS` *(Phase 3 verified: strict workspace scoping & cross-workspace `404` isolation verified on `/api/v1/users` and `/api/v1/auth/me` in `auth.integration.test.ts` on `leadpulse_test`; lead/audit/billing isolation arrives in Phases 4–6.)*
 
 ---
 
@@ -343,7 +343,7 @@
 - **Security Implications:** Prevents credential stuffing on login and API bill exhaustion on PageSpeed/audit routes.
 - **Required Tests:** Unit/integration test exceeding auth limiter threshold and verifying `429` JSON response envelope.
 - **Demonstration:** Burst requests against `/api/v1/auth/login` showing `429 Too Many Requests`.
-- **Status:** `IN_PROGRESS` *(Phase 1 verified: `rateLimit.middleware.ts` implemented with `RedisRateLimitStore` + explicit `MemoryRateLimitStore` fallback + `auth`/`audit`/`api` factories; 5/5 tests passing in `rateLimit.middleware.test.ts`; auth/audit route wiring arrives in Phases 3–5.)*
+- **Status:** `IN_PROGRESS` *(Phase 3 verified: `rateLimit.middleware.ts` wired on `/api/v1/auth/{register,login,refresh}` and verified returning `429 RATE_LIMIT_EXCEEDED` + `Retry-After` in `auth.integration.test.ts`; audit limiter wiring arrives in Phase 5.)*
 
 #### `REQ-24`: Input Sanitization (XSS) & SSRF + DNS Rebinding Prevention
 - **Exact Functionality Required:**
@@ -399,7 +399,7 @@
 - **Security Implications:** Verifies every security invariant (RBAC, isolation, SSRF, webhook HMAC, token reuse revocation, redaction) automatically on every change.
 - **Required Tests:** `npm test` executes full suite with 100% pass rate and zero skipped tests.
 - **Demonstration:** Run `npm test` and inspect complete Vitest output.
-- **Status:** `IN_PROGRESS` *(Phase 2 verified: 11 unit test files / 44 tests passing with zero external dependencies; live DB & Supertest integration suites arrive in Phases 3–7.)*
+- **Status:** `IN_PROGRESS` *(Phase 3 verified: 14 test files / 59 tests passing — 13 unit suites + live `leadpulse_test` Supertest auth/RBAC integration suite; Phases 4–8 add leads, audit, email, billing, docs, and frontend test suites.)*
 
 #### `REQ-28`: Live Swagger / OpenAPI 3.0 Documentation (`/api/docs`)
 - **Exact Functionality Required:** Interactive Swagger UI served at `/api/docs` (plus raw OpenAPI JSON at `/api/docs.json` and exported Postman collection optional bonus) with OpenAPI 3.0 specification, `bearerAuth` JWT security scheme, and complete documentation of all `/api/v1/*` endpoints, query parameters, request schemas, and standardized success/error responses.

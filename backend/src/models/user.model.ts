@@ -102,6 +102,26 @@ export function createUserModel(prisma: PrismaClient) {
       });
     },
 
+    async createInWorkspace(params: {
+      readonly workspaceId: string;
+      readonly name: string;
+      readonly email: string;
+      readonly passwordHash: string;
+      readonly role: UserRole;
+    }): Promise<PublicUserRecord> {
+      return prisma.user.create({
+        data: {
+          workspaceId: params.workspaceId,
+          name: params.name,
+          email: params.email.toLowerCase().trim(),
+          passwordHash: params.passwordHash,
+          role: params.role,
+          isActive: true,
+        },
+        select: PUBLIC_USER_SELECT,
+      });
+    },
+
     /**
      * Registers a new workspace (with starter audit credits) and its initial ADMIN user atomically.
      */

@@ -69,3 +69,15 @@ export function validate(schemas: ValidationSchemas): RequestHandler {
   };
 }
 
+export function getValidatedBody<T>(req: Request, schema: AnyZodSchema<T>): T {
+  return schema.parse(req.validated?.body ?? req.body);
+}
+
+export function getValidatedQuery<T>(req: Request, schema: AnyZodSchema<T>): T {
+  return schema.parse(req.validated?.query ?? req.query);
+}
+
+export function getValidatedParams<T>(req: Request, schema: AnyZodSchema<T>): T {
+  return schema.parse(req.validated?.params ?? req.params);
+}
+
