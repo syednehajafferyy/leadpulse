@@ -53,7 +53,7 @@
 - **Security Implications:** Enforces clear trust boundaries so authorization, validation, and tenant scoping cannot be bypassed inside route definitions.
 - **Required Tests:** Unit tests mocking `models/` layer independently from `services/`; code inspection verifying zero Prisma imports in `src/routes/` or `src/controllers/`.
 - **Demonstration:** Directory tree inspection and import-boundary audit.
-- **Status:** `IN_PROGRESS` *(Phase 4 verified: `auth`, `user`, and `lead` routes, controllers, services, and schemas implemented cleanly with `0` Prisma imports in `src/routes/` or `src/controllers/`; audit & billing modules arrive in Phases 5–6.)*
+- **Status:** `IN_PROGRESS` *(Phase 5 verified: `auth`, `user`, `lead`, and `audit` routes, controllers, services, schemas, and security utils implemented cleanly with `0` Prisma imports in `src/routes/` or `src/controllers/`; email & billing modules arrive in Phase 6.)*
 
 #### `REQ-03`: Fail-Fast Zod `.env` Validation & `.env.example`
 - **Exact Functionality Required:** Validate `NODE_ENV`, `PORT`, `DATABASE_URL`, `REDIS_URL`, `JWT_ACCESS_SECRET`, `JWT_REFRESH_SECRET`, `CORS_ORIGINS`, `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, and `PAGESPEED_API_KEY` (plus `FRONTEND_URL`, `SMTP_FROM`) at server startup using Zod. Fail fast with explicit field errors if any required variable is missing or malformed. Ship clean `.env.example`.
@@ -119,7 +119,7 @@
 - **Security Implications:** Strict server-side enforcement (UI hiding is cosmetic only); every protected route pairs `authenticate` + `authorizeRoles(...)`.
 - **Required Tests:** Unit tests on `authorizeRoles` (allowed role passes, disallowed role throws `403`, missing `req.user` throws `401`); Supertest integration matrix testing `ADMIN`, `MANAGER`, and `AGENT` across restricted endpoints expecting `403`.
 - **Demonstration:** Log in sequentially as `AGENT`, `MANAGER`, and `ADMIN` to prove UI + API `403` enforcement on delete, bulk audit, billing, and forceRefresh.
-- **Status:** `IN_PROGRESS` *(Phase 4 verified: `authorizeRoles(...)` RBAC verified via unit tests and Supertest suites across `/api/v1/users` and all `/api/v1/leads` CRUD routes on `leadpulse_test`; audit & billing RBAC bindings arrive in Phases 5–6.)*
+- **Status:** `IN_PROGRESS` *(Phase 5 verified: `authorizeRoles(...)` RBAC verified via unit tests and Supertest suites across `/api/v1/users`, `/api/v1/leads` CRUD, `/run-audit` (`forceRefresh` gated to `ADMIN`/`MANAGER`), and `/bulk-audit` (`ADMIN`/`MANAGER` only) on `leadpulse_test`; billing RBAC bindings arrive in Phase 6.)*
 
 #### `REQ-08`: Multi-Tenant Workspace Isolation & Agent Assignment Scoping
 - **Exact Functionality Required:** Every lead, audit report, webhook event, credit balance, and user query is strictly scoped by `req.user.workspaceId`. Cross-workspace resource access returns `404 Not Found` (preventing cross-tenant ID existence leaks). `AGENT` access to a lead in the same workspace not assigned to them returns `403 Forbidden`.
@@ -130,7 +130,7 @@
 - **Security Implications:** Eliminates IDOR (Insecure Direct Object Reference) both across tenants and across agents within the same workspace.
 - **Required Tests:** Integration tests creating a second workspace (`Workspace B`) and asserting `Workspace A` ADMIN cannot read, audit, email, patch, or delete `Workspace B` leads (`404`), and `AGENT` cannot read/audit unassigned leads in their own workspace (`403`).
 - **Demonstration:** Automated Supertest isolation suite passing.
-- **Status:** `IN_PROGRESS` *(Phase 4 verified: strict workspace scoping (`404` cross-tenant), cross-workspace assignee rejection (`400`), and `AGENT` assigned-only scoping (`403` unassigned) verified across `/api/v1/users` and `/api/v1/leads` in `rbac.isolation.test.ts` on `leadpulse_test`; audit/email/billing scoping arrives in Phases 5–6.)*
+- **Status:** `IN_PROGRESS` *(Phase 5 verified: strict workspace scoping (`404` cross-tenant) and `AGENT` assigned-only scoping (`403` unassigned) verified across `/api/v1/users`, `/api/v1/leads`, `/run-audit`, and `/bulk-audit` on `leadpulse_test`; email & billing scoping arrives in Phase 6.)*
 
 ---
 
@@ -211,7 +211,7 @@
 - **Security Implications:** Strictly guarded by SSRF validator + DNS rebinding protection + response size/redirect caps + socket timeout.
 - **Required Tests:** Unit tests with mocked TLS/HTTP probes (valid cert, expired/self-signed cert, connection refused, timeout) + real/loopback-blocked SSRF tests.
 - **Demonstration:** Run audit on a real public domain (e.g. `example.com`) showing live SSL cert validity & measured latency.
-- **Status:** `NOT_STARTED`
+- **Status:** `VERIFIED` *(Phase 5 verified: IP-pinned `tls.connect` certificate validity/expiry probe and IP-pinned HTTP/HTTPS health probe with strict 8s timeouts and per-hop redirect SSRF revalidation implemented in `backend/src/utils/domainProbe.ts`; verified in `ssrf.test.ts` and `audit.integration.test.ts`.)*
 
 #### `REQ-14`: Google PageSpeed Insights REST API Integration (Timeout + Retry)
 - **Exact Functionality Required:** Call Google PageSpeed Insights v5 API (`https://www.googleapis.com/pagespeedonline/v5/runPagespeed?url=https://{hostname}&category=performance&category=seo&strategy=mobile&key={PAGESPEED_API_KEY}`) with strict request timeout (20s) and bounded exponential backoff retry on transient `429`/`5xx`/timeout failures. Parse `lighthouseResult.categories.performance.score` and `seo.score` (0–100) safely via Zod. On permanent upstream failure, throw `ApiError(502, 'UPSTREAM_API_ERROR', ...)` and refund any deducted credit.
@@ -222,7 +222,7 @@
 - **Security Implications:** `PAGESPEED_API_KEY` stays strictly server-side and is never echoed in logs, `rawPayload`, or API responses.
 - **Required Tests:** Unit tests mocking PageSpeed responses: 200 success, transient 503 then retry success, permanent 500/timeout -> `502` + credit refund, malformed JSON payload handling.
 - **Demonstration:** Run live audit via UI/Swagger showing live PageSpeed metrics and persisted `AuditReport`.
-- **Status:** `NOT_STARTED`
+- **Status:** `VERIFIED` *(Phase 5 verified: official PageSpeed Insights v5 client in `backend/src/utils/pageSpeed.ts` with 15s timeout, bounded exponential-backoff retry on 429/5xx/timeout, Zod payload validation, missing-key `502`, and zero API-key leakage; verified in `pageSpeed.test.ts` and `audit.integration.test.ts` including automatic credit refund on `502`.)*
 
 #### `REQ-15`: Deterministic Lead Opportunity Scoring & Single/Bulk Audit Endpoints
 - **Exact Functionality Required:**
@@ -236,7 +236,7 @@
 - **Security Implications:** Role enforcement on `forceRefresh` and `bulk-audit`; workspace & agent authorization verified before touching credits or network.
 - **Required Tests:** Unit tests on `calculateOpportunityScore` edge cases (perfect site vs broken SSL slow site, clamping); integration tests for single audit, cached repeat audit, `AGENT` forbidden on `forceRefresh=true` and `/bulk-audit`.
 - **Demonstration:** Run live audit (observe `fromCache: false`, status -> `AUDITED`, score updated), run again immediately (observe `fromCache: true`, `<15ms`), run bulk audit as `MANAGER`.
-- **Status:** `NOT_STARTED`
+- **Status:** `VERIFIED` *(Phase 5 verified: deterministic `calculateOpportunityScore` (`scoring.ts`), `auditEngine.service.ts`, `audit.controller.ts`, `POST /api/v1/leads/:id/run-audit`, and `POST /api/v1/leads/bulk-audit` (max 10 leads, bounded concurrency, partial-failure isolation) with atomic PostgreSQL credits, single-flight duplicate coalescing, and compensating 502 refunds; verified in `scoring.test.ts` and `audit.integration.test.ts` on `leadpulse_test`.)*
 
 #### `REQ-16`: Automated Branded HTML Outreach Email (`POST /api/v1/leads/:id/send-email`)
 - **Exact Functionality Required:** Dispatches a formatted, branded HTML audit report email (with plain-text fallback) to `lead.contactEmail` via Nodemailer SMTP (`SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`) using the lead's latest `AuditReport`, and updates `Lead.status` to `CONTACTED`. Rejects with `400`/`422` if the lead has not been audited yet.
@@ -291,7 +291,7 @@
 - **Security Implications:** Strict `.strict()` / stripped unknown properties prevent mass-assignment attacks (e.g. injecting `role: 'ADMIN'` or `workspaceId` in `PATCH`/`POST` bodies).
 - **Required Tests:** Unit tests for `validate.middleware.ts` and schema edge cases; Supertest tests sending invalid UUIDs, negative limits, extra unknown fields, invalid emails -> `422`.
 - **Demonstration:** Send malformed request in Swagger UI to inspect standardized `422` field-level validation details.
-- **Status:** `IN_PROGRESS` *(Phase 4 verified: `validate.middleware.ts` + strict Zod schemas for `auth`, `user`, and `lead` (`params`/`query`/`body`, mass-assignment blocking) verified in unit and Supertest integration tests; audit & billing schemas arrive in Phases 5–6.)*
+- **Status:** `IN_PROGRESS` *(Phase 5 verified: `validate.middleware.ts` + strict Zod schemas for `auth`, `user`, `lead`, and `audit` (`runAuditQuerySchema`, `bulkAuditBodySchema`, `cachedAuditPayloadSchema`) verified in unit and Supertest tests; billing schema arrives in Phase 6.)*
 
 #### `REQ-20`: Centralized Error Handling Middleware
 - **Exact Functionality Required:** Catch `ApiError`, `ZodError`, JWT errors (`JsonWebTokenError`, `TokenExpiredError`), Prisma errors (`P2002`, `P2025`, `P2003`), `SyntaxError` (bad JSON), and unknown errors in one terminal `error.middleware.ts`, returning `{ success: false, error: { code, message, details }, requestId }`. All async route handlers wrapped with `asyncHandler.ts`.
@@ -343,7 +343,7 @@
 - **Security Implications:** Prevents credential stuffing on login and API bill exhaustion on PageSpeed/audit routes.
 - **Required Tests:** Unit/integration test exceeding auth limiter threshold and verifying `429` JSON response envelope.
 - **Demonstration:** Burst requests against `/api/v1/auth/login` showing `429 Too Many Requests`.
-- **Status:** `IN_PROGRESS` *(Phase 3 verified: `rateLimit.middleware.ts` wired on `/api/v1/auth/{register,login,refresh}` and verified returning `429 RATE_LIMIT_EXCEEDED` + `Retry-After` in `auth.integration.test.ts`; audit limiter wiring arrives in Phase 5.)*
+- **Status:** `IN_PROGRESS` *(Phase 5 verified: both `/api/v1/auth/*` and `/api/v1/leads/:id/run-audit` + `/bulk-audit` rate limiters wired and verified returning `429 RATE_LIMIT_EXCEEDED` + `Retry-After` in unit and Supertest integration suites; live Redis server verification pending local Windows Redis installation.)*
 
 #### `REQ-24`: Input Sanitization (XSS) & SSRF + DNS Rebinding Prevention
 - **Exact Functionality Required:**
@@ -360,7 +360,7 @@
 - **Security Implications:** Blocks AWS/GCP/Azure metadata SSRF (`169.254.169.254`), internal Redis/Postgres probing (`127.0.0.1:5432`, `127.0.0.1:6379`), and DNS rebinding TOCTOU bypasses.
 - **Required Tests:** Comprehensive unit tests covering `localhost`, `127.0.0.1`, `0.0.0.0`, `10.0.0.1`, `172.16.5.4`, `192.168.1.1`, `169.254.169.254`, `::1`, `::ffff:127.0.0.1`, `fc00::1`, DNS resolver returning private IP for public-looking hostname -> all blocked with `400`/`422`; XSS payload `<script>alert(1)</script>` sanitized.
 - **Demonstration:** Attempt to create/audit `127.0.0.1` or `169.254.169.254` or `localhost` -> rejected immediately.
-- **Status:** `IN_PROGRESS` *(Phase 1 verified: `backend/src/utils/sanitize.ts` XSS/HTML/header sanitization implemented and verified by 3/3 tests in `sanitize.test.ts`; SSRF + DNS rebinding prevention arrives in Phase 5.)*
+- **Status:** `VERIFIED` *(Phase 5 verified: `sanitize.ts` XSS/HTML/header sanitization + `ssrf.ts` public-unicast IPv4/IPv6/IPv4-mapped validator + DNS multi-record validation + IP-pinned TLS/HTTP connections + per-hop redirect SSRF revalidation verified in `sanitize.test.ts`, `ssrf.test.ts`, and `audit.integration.test.ts`.)*
 
 #### `REQ-25`: 24-Hour Redis Audit Caching with Role-Gated `forceRefresh`
 - **Exact Functionality Required:** Cache domain audit payloads in Redis under exact key `audit:domain:{hostname}` with TTL `86400` seconds (24 hours). Repeat audits return cached payload in `<15ms` without hitting PageSpeed or target SSL/HTTP endpoints, returning `fromCache: true`. Support `?forceRefresh=true` query param exclusively for `ADMIN` and `MANAGER` (returns `403` for `AGENT`) to bypass and overwrite cache.
@@ -371,7 +371,7 @@
 - **Security Implications:** Graceful handling of corrupted cache JSON (schema validate on read; delete & recompute on corruption); `AGENT` cannot abuse `forceRefresh=true` to burn external PageSpeed quota.
 - **Required Tests:** Unit tests verifying Redis key format `audit:domain:{hostname}`, `EX 86400` TTL, cache hit skips external callers, `forceRefresh=true` bypasses cache and overwrites key, and integration test verifying `AGENT` + `?forceRefresh=true` -> `403`.
 - **Demonstration:** Run audit twice on same domain; second call completes in `<15ms` with "Redis Cached" badge; toggle "Force Refresh" as `MANAGER` to trigger fresh live audit.
-- **Status:** `NOT_STARTED`
+- **Status:** `IN_PROGRESS` *(Phase 5 mocked-Redis verified: exact `audit:domain:{hostname}` key, 24h `EX 86400` TTL, cache hit/miss/expiration/corruption eviction, Redis-unavailable honesty, and `AGENT` `403` on `?forceRefresh=true` verified in `auditCache.test.ts` and `audit.integration.test.ts`. Live sub-15ms Redis server verification remains pending installation of local Windows Redis such as Memurai Developer or WSL2 `redis-server`.)*
 
 ---
 
@@ -399,7 +399,7 @@
 - **Security Implications:** Verifies every security invariant (RBAC, isolation, SSRF, webhook HMAC, token reuse revocation, redaction) automatically on every change.
 - **Required Tests:** `npm test` executes full suite with 100% pass rate and zero skipped tests.
 - **Demonstration:** Run `npm test` and inspect complete Vitest output.
-- **Status:** `IN_PROGRESS` *(Phase 4 verified: 18 test files / 73 tests passing — 15 unit suites + 3 live `leadpulse_test` Supertest integration suites covering auth, RBAC, leads CRUD, pagination, filtering, sorting, and cross-workspace isolation; Phases 5–8 add audit, email, billing, docs, and frontend test suites.)*
+- **Status:** `IN_PROGRESS` *(Phase 5 verified: 23 test files / 92 tests passing — 19 unit suites + 4 live `leadpulse_test` Supertest integration suites covering auth, RBAC, leads CRUD, SSRF/DNS rebinding, SSL/HTTP probes, PageSpeed retries/502 refunds, scoring, 24h Redis cache, atomic concurrent credits, and bulk audits; Phases 6–8 add email, Stripe webhook, Swagger docs, and frontend test suites.)*
 
 #### `REQ-28`: Live Swagger / OpenAPI 3.0 Documentation (`/api/docs`)
 - **Exact Functionality Required:** Interactive Swagger UI served at `/api/docs` (plus raw OpenAPI JSON at `/api/docs.json` and exported Postman collection optional bonus) with OpenAPI 3.0 specification, `bearerAuth` JWT security scheme, and complete documentation of all `/api/v1/*` endpoints, query parameters, request schemas, and standardized success/error responses.

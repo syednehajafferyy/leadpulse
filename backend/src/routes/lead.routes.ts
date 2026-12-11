@@ -1,7 +1,9 @@
 import { Router, type RequestHandler } from 'express';
+import type { AuditController } from '../controllers/audit.controller';
 import type { LeadController } from '../controllers/lead.controller';
 import { authorizeRoles } from '../middlewares/rbac.middleware';
 import { validate } from '../middlewares/validate.middleware';
+import { bulkAuditBodySchema, runAuditQuerySchema } from '../schemas/audit.schema';
 import {
   createLeadBodySchema,
   leadIdParamsSchema,
@@ -12,7 +14,9 @@ import { asyncHandler } from '../utils/asyncHandler';
 
 export interface LeadRouterDependencies {
   readonly controller: LeadController;
+  readonly auditController: AuditController;
   readonly authenticate: RequestHandler;
+  readonly auditRateLimiter: RequestHandler;
 }
 
 export function createLeadRouter(deps: LeadRouterDependencies): Router {
@@ -32,6 +36,15 @@ export function createLeadRouter(deps: LeadRouterDependencies): Router {
     authorizeRoles('ADMIN', 'MANAGER'),
     validate({ body: createLeadBodySchema }),
     asyncHandler(deps.controller.create),
+  );
+
+  // Static route MUST be registered before /:id param routes
+  router.post(
+    '/bulk-audit',
+    authorizeRoles('ADMIN', 'MANAGER'),
+    deps.auditRateLimiter,
+    validate({ body: bulkAuditBodySchema }),
+    asyncHandler(deps.auditController.runBulkAudit),
   );
 
   router.get(
@@ -55,6 +68,13 @@ export function createLeadRouter(deps: LeadRouterDependencies): Router {
     asyncHandler(deps.controller.remove),
   );
 
+  router.post(
+    '/:id/run-audit',
+    authorizeRoles('ADMIN', 'MANAGER', 'AGENT'),
+    deps.auditRateLimiter,
+    validate({ params: leadIdParamsSchema, query: runAuditQuerySchema }),
+    asyncHandler(deps.auditController.runSingleAudit),
+  );
+
   return router;
 }
-
