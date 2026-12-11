@@ -1,14 +1,4 @@
-import {
-  Activity,
-  ChevronLeft,
-  ChevronRight,
-  Layers,
-  Mail,
-  Pencil,
-  Plus,
-  Search,
-  Trash2,
-} from 'lucide-react';
+import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { useState } from 'react';
 import { Can } from '../components/guards/RoleGuard';
 import { AuditInspectorModal } from '../components/leads/AuditInspectorModal';
@@ -42,11 +32,11 @@ const STATUS_OPTIONS: ReadonlyArray<{ readonly value: '' | LeadStatus; readonly 
 ];
 
 const SORT_OPTIONS: ReadonlyArray<{ readonly value: LeadSortField; readonly label: string }> = [
-  { value: 'createdAt', label: 'Newest created' },
-  { value: 'score', label: 'Opportunity score' },
-  { value: 'companyName', label: 'Company name' },
-  { value: 'status', label: 'Pipeline status' },
-  { value: 'updatedAt', label: 'Last updated' },
+  { value: 'createdAt', label: 'Created' },
+  { value: 'score', label: 'Score' },
+  { value: 'companyName', label: 'Company' },
+  { value: 'status', label: 'Status' },
+  { value: 'updatedAt', label: 'Updated' },
 ];
 
 export function LeadsPage(): React.JSX.Element {
@@ -88,7 +78,6 @@ export function LeadsPage(): React.JSX.Element {
   const deleteLead = useDeleteLead();
   const bulkAudit = useRunBulkAudit();
 
-  // Modal states
   const [formState, setFormState] = useState<{
     readonly open: boolean;
     readonly mode: 'create' | 'edit';
@@ -102,7 +91,6 @@ export function LeadsPage(): React.JSX.Element {
 
   const [deleteTarget, setDeleteTarget] = useState<LeadDto | null>(null);
 
-  // Bulk audit selection state (max 10 per backend schema)
   const [selectedLeadIds, setSelectedLeadIds] = useState<ReadonlyArray<string>>([]);
   const [bulkForceRefresh, setBulkForceRefresh] = useState(false);
   const [bulkSummary, setBulkSummary] = useState<BulkAuditSummaryDto | null>(null);
@@ -120,7 +108,6 @@ export function LeadsPage(): React.JSX.Element {
         pushToast({
           variant: 'info',
           title: 'Maximum 10 leads per bulk audit',
-          description: 'Deselect a lead before selecting another.',
         });
         return prev;
       }
@@ -130,7 +117,8 @@ export function LeadsPage(): React.JSX.Element {
 
   function handleSelectPageLeads(): void {
     const visibleIds = leads.map((l) => l.id);
-    const allSelected = visibleIds.length > 0 && visibleIds.every((id) => selectedLeadIds.includes(id));
+    const allSelected =
+      visibleIds.length > 0 && visibleIds.every((id) => selectedLeadIds.includes(id));
     if (allSelected) {
       setSelectedLeadIds((prev) => prev.filter((id) => !visibleIds.includes(id)));
     } else {
@@ -150,9 +138,9 @@ export function LeadsPage(): React.JSX.Element {
       setBulkSummary(summary);
       setSelectedLeadIds([]);
       pushToast({
-        variant: summary.failed === 0 ? 'success' : 'info',
+        variant: 'success',
         title: 'Bulk audit completed',
-        description: `${summary.succeeded}/${summary.total} leads audited (${summary.failed} failed).`,
+        description: `${summary.succeeded}/${summary.total} succeeded`,
       });
     } catch (err: unknown) {
       setBulkError(err);
@@ -167,7 +155,7 @@ export function LeadsPage(): React.JSX.Element {
       pushToast({
         variant: 'success',
         title: 'Lead deleted',
-        description: `${deleteTarget.companyName} and its audit history were removed.`,
+        description: deleteTarget.companyName,
       });
       setDeleteTarget(null);
     } catch (err: unknown) {
@@ -181,62 +169,46 @@ export function LeadsPage(): React.JSX.Element {
 
   return (
     <div className="space-y-5">
-      {/* Page header */}
+      {/* Header */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight text-slate-900">Leads &amp; Audits</h1>
-          <p className="mt-1 text-sm text-slate-600">
-            {user?.role === 'AGENT'
-              ? 'View your assigned prospect leads, run single-domain API audits, and send outreach emails.'
-              : 'Manage B2B prospects, run single or bulk domain audits, and dispatch branded HTML outreach.'}
-          </p>
-        </div>
+        <h1 className="text-xl font-semibold tracking-tight text-black">Leads &amp; Audits</h1>
 
         <Can roles={['ADMIN', 'MANAGER']}>
           <button
             type="button"
             onClick={() => setFormState({ open: true, mode: 'create', lead: null })}
-            className="inline-flex items-center justify-center gap-2 rounded-lg bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white shadow-xs transition hover:bg-indigo-700"
+            className="rounded-md bg-black px-3.5 py-2 text-xs font-medium text-white transition hover:bg-neutral-800"
           >
-            <Plus className="h-4 w-4" aria-hidden="true" />
-            <span>Add Lead</span>
+            Add Lead
           </button>
         </Can>
       </div>
 
       {/* AGENT scope notice */}
       {user?.role === 'AGENT' && (
-        <div className="rounded-xl border border-sky-200 bg-sky-50 px-4 py-3 text-xs text-sky-900">
-          <strong>Agent View:</strong> Showing only leads assigned to <strong>{user.name}</strong>.
-          Lead creation, bulk audits, force-refresh cache bypass, deletion, and billing are
-          restricted by workspace RBAC.
+        <div className="rounded-md border border-neutral-200 bg-neutral-50 px-4 py-2.5 text-xs text-neutral-700">
+          <strong className="text-black">Agent View:</strong> Assigned leads only.
         </div>
       )}
 
-      {/* Filter & Sort Controls */}
-      <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs">
-        <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-6">
+      {/* Filter & Sort Bar */}
+      <div className="rounded-lg border border-neutral-200 bg-white p-3.5">
+        <div className="grid grid-cols-1 gap-2.5 md:grid-cols-2 lg:grid-cols-6">
           <div className="lg:col-span-2">
             <label htmlFor="leads-search" className="sr-only">
               Search leads
             </label>
-            <div className="relative">
-              <Search
-                className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-slate-400"
-                aria-hidden="true"
-              />
-              <input
-                id="leads-search"
-                type="search"
-                value={search}
-                onChange={(e) => {
-                  setSearch(e.target.value);
-                  setPage(1);
-                }}
-                placeholder="Search company, domain, or email..."
-                className="w-full rounded-lg border border-slate-300 py-2 pr-3 pl-9 text-sm text-slate-900 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 focus:outline-none"
-              />
-            </div>
+            <input
+              id="leads-search"
+              type="search"
+              value={search}
+              onChange={(e) => {
+                setSearch(e.target.value);
+                setPage(1);
+              }}
+              placeholder="Search company, domain, or email..."
+              className="w-full rounded-md border border-neutral-300 bg-white px-3 py-1.5 text-sm text-black focus:border-black focus:ring-1 focus:ring-black focus:outline-none"
+            />
           </div>
 
           <div>
@@ -250,7 +222,7 @@ export function LeadsPage(): React.JSX.Element {
                 setStatus(e.target.value as '' | LeadStatus);
                 setPage(1);
               }}
-              className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none"
+              className="w-full rounded-md border border-neutral-300 bg-white px-2.5 py-1.5 text-sm text-black focus:border-black focus:outline-none"
             >
               {STATUS_OPTIONS.map((opt) => (
                 <option key={opt.label} value={opt.value}>
@@ -274,8 +246,8 @@ export function LeadsPage(): React.JSX.Element {
                 setMinScoreInput(e.target.value);
                 setPage(1);
               }}
-              placeholder="Min score (0-100)"
-              className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none"
+              placeholder="Min score"
+              className="w-full rounded-md border border-neutral-300 bg-white px-3 py-1.5 text-sm text-black focus:border-black focus:outline-none"
             />
           </div>
 
@@ -290,7 +262,7 @@ export function LeadsPage(): React.JSX.Element {
                 setSortBy(e.target.value as LeadSortField);
                 setPage(1);
               }}
-              className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none"
+              className="w-full rounded-md border border-neutral-300 bg-white px-2.5 py-1.5 text-sm text-black focus:border-black focus:outline-none"
             >
               {SORT_OPTIONS.map((opt) => (
                 <option key={opt.value} value={opt.value}>
@@ -308,7 +280,7 @@ export function LeadsPage(): React.JSX.Element {
                 setSortOrder(e.target.value as SortOrder);
                 setPage(1);
               }}
-              className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none"
+              className="w-full rounded-md border border-neutral-300 bg-white px-2 py-1.5 text-sm text-black focus:border-black focus:outline-none"
             >
               <option value="desc">Desc</option>
               <option value="asc">Asc</option>
@@ -321,19 +293,19 @@ export function LeadsPage(): React.JSX.Element {
                 setLimit(Number(e.target.value));
                 setPage(1);
               }}
-              className="w-24 rounded-lg border border-slate-300 bg-white px-2 py-2 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none"
+              className="w-24 rounded-md border border-neutral-300 bg-white px-2 py-1.5 text-sm text-black focus:border-black focus:outline-none"
             >
-              <option value={10}>10 / pg</option>
-              <option value={20}>20 / pg</option>
-              <option value={50}>50 / pg</option>
+              <option value={10}>10</option>
+              <option value={20}>20</option>
+              <option value={50}>50</option>
             </select>
           </div>
         </div>
 
         {canManageLeads && usersQuery.data && usersQuery.data.length > 0 && (
-          <div className="mt-3 flex flex-wrap items-center gap-3 border-t border-slate-100 pt-3">
-            <label htmlFor="leads-assignee-filter" className="text-xs font-medium text-slate-600">
-              Filter by assignee:
+          <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-neutral-200 pt-3">
+            <label htmlFor="leads-assignee-filter" className="text-xs font-medium text-neutral-600">
+              Assignee
             </label>
             <select
               id="leads-assignee-filter"
@@ -342,9 +314,9 @@ export function LeadsPage(): React.JSX.Element {
                 setAssignedToFilter(e.target.value);
                 setPage(1);
               }}
-              className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-800 focus:border-indigo-500 focus:outline-none"
+              className="rounded-md border border-neutral-300 bg-white px-2.5 py-1 text-xs text-black focus:border-black focus:outline-none"
             >
-              <option value="">All team members</option>
+              <option value="">All members</option>
               {usersQuery.data.map((member) => (
                 <option key={member.id} value={member.id}>
                   {member.name} ({member.role})
@@ -355,21 +327,20 @@ export function LeadsPage(): React.JSX.Element {
         )}
       </div>
 
-      {/* Bulk Audit Toolbar (ADMIN / MANAGER only) */}
+      {/* Bulk Audit Bar */}
       <Can roles={['ADMIN', 'MANAGER']}>
         {selectedLeadIds.length > 0 && (
-          <div className="flex flex-col gap-3 rounded-xl border border-indigo-200 bg-indigo-50 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex flex-col gap-3 rounded-md border border-black bg-neutral-50 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex flex-wrap items-center gap-3">
-              <span className="text-sm font-semibold text-indigo-950">
-                {selectedLeadIds.length} lead{selectedLeadIds.length === 1 ? '' : 's'} selected (max
-                10)
+              <span className="text-xs font-semibold text-black tabular-nums">
+                {selectedLeadIds.length} selected (max 10)
               </span>
-              <label className="inline-flex cursor-pointer items-center gap-1.5 text-xs font-medium text-indigo-900">
+              <label className="inline-flex cursor-pointer items-center gap-1.5 text-xs text-black">
                 <input
                   type="checkbox"
                   checked={bulkForceRefresh}
                   onChange={(e) => setBulkForceRefresh(e.target.checked)}
-                  className="h-3.5 w-3.5 rounded border-indigo-300 text-indigo-600"
+                  className="h-3.5 w-3.5 rounded border-neutral-400 accent-black"
                 />
                 <span>Force refresh</span>
               </label>
@@ -378,7 +349,7 @@ export function LeadsPage(): React.JSX.Element {
               <button
                 type="button"
                 onClick={() => setSelectedLeadIds([])}
-                className="rounded-lg border border-indigo-200 bg-white px-3 py-1.5 text-xs font-semibold text-indigo-800 hover:bg-indigo-100"
+                className="rounded-md border border-neutral-300 bg-white px-3 py-1.5 text-xs font-medium text-black hover:bg-neutral-100"
               >
                 Clear
               </button>
@@ -386,17 +357,16 @@ export function LeadsPage(): React.JSX.Element {
                 type="button"
                 disabled={bulkAudit.isPending}
                 onClick={() => void handleRunBulkAudit()}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-indigo-700 disabled:opacity-60"
+                className="rounded-md bg-black px-3.5 py-1.5 text-xs font-medium text-white hover:bg-neutral-800 disabled:opacity-50"
               >
-                <Layers className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>{bulkAudit.isPending ? 'Running Bulk Audit...' : 'Run Bulk Audit'}</span>
+                {bulkAudit.isPending ? 'Running...' : 'Run Bulk Audit'}
               </button>
             </div>
           </div>
         )}
       </Can>
 
-      {bulkError !== null && <ErrorAlert error={bulkError} title="Bulk audit request failed" />}
+      {bulkError !== null && <ErrorAlert error={bulkError} title="Bulk audit failed" />}
 
       {leadsQuery.isError && (
         <ErrorAlert
@@ -407,20 +377,15 @@ export function LeadsPage(): React.JSX.Element {
       )}
 
       {/* Leads Table */}
-      <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xs">
+      <div className="overflow-hidden rounded-lg border border-neutral-200 bg-white">
         {leadsQuery.isLoading ? (
-          <div className="p-10 text-center text-sm text-slate-500">Loading leads...</div>
+          <div className="p-10 text-center text-sm text-neutral-500">Loading leads...</div>
         ) : leads.length === 0 ? (
-          <div className="p-12 text-center">
-            <p className="text-sm font-semibold text-slate-800">No leads match these filters</p>
-            <p className="mt-1 text-xs text-slate-500">
-              Try clearing your search query or adjusting the status/minimum score filters.
-            </p>
-          </div>
+          <div className="p-10 text-center text-sm text-neutral-500">No leads found.</div>
         ) : (
           <div className="overflow-x-auto">
-            <table className="min-w-full divide-y divide-slate-200 text-left text-sm">
-              <thead className="bg-slate-50 text-xs font-semibold tracking-wide text-slate-500 uppercase">
+            <table className="min-w-full divide-y divide-neutral-200 text-left text-sm">
+              <thead className="bg-neutral-50 text-xs font-medium text-neutral-500 uppercase">
                 <tr>
                   {canManageLeads && (
                     <th className="w-10 px-4 py-3">
@@ -432,97 +397,94 @@ export function LeadsPage(): React.JSX.Element {
                           leads.every((lead) => selectedLeadIds.includes(lead.id))
                         }
                         onChange={handleSelectPageLeads}
-                        className="h-4 w-4 rounded border-slate-300 text-indigo-600"
+                        className="h-3.5 w-3.5 rounded border-neutral-400 accent-black"
                       />
                     </th>
                   )}
-                  <th className="px-4 py-3">Company &amp; Domain</th>
+                  <th className="px-4 py-3">Company</th>
                   <th className="px-4 py-3">Status</th>
                   <th className="px-4 py-3">Score</th>
-                  <th className="px-4 py-3">Latest Audit</th>
+                  <th className="px-4 py-3">Audit</th>
                   <th className="px-4 py-3">Assignee</th>
                   <th className="px-4 py-3 text-right">Actions</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100 bg-white">
+              <tbody className="divide-y divide-neutral-200 bg-white">
                 {leads.map((lead) => (
-                  <tr key={lead.id} className="hover:bg-slate-50/70">
+                  <tr key={lead.id} className="hover:bg-neutral-50">
                     {canManageLeads && (
-                      <td className="px-4 py-3.5">
+                      <td className="px-4 py-3">
                         <input
                           type="checkbox"
                           aria-label={`Select ${lead.companyName}`}
                           checked={selectedLeadIds.includes(lead.id)}
                           onChange={() => toggleLeadSelection(lead.id)}
-                          className="h-4 w-4 rounded border-slate-300 text-indigo-600"
+                          className="h-3.5 w-3.5 rounded border-neutral-400 accent-black"
                         />
                       </td>
                     )}
-                    <td className="px-4 py-3.5">
-                      <p className="font-semibold text-slate-900">{lead.companyName}</p>
-                      <p className="font-mono text-xs text-slate-500">{lead.domain}</p>
-                      <p className="text-xs text-slate-400">{lead.contactEmail}</p>
+                    <td className="px-4 py-3">
+                      <p className="font-medium text-black">{lead.companyName}</p>
+                      <p className="font-mono text-xs text-neutral-500">{lead.domain}</p>
+                      <p className="text-xs text-neutral-400">{lead.contactEmail}</p>
                     </td>
-                    <td className="px-4 py-3.5">
+                    <td className="px-4 py-3">
                       <LeadStatusBadge status={lead.status} />
                     </td>
-                    <td className="px-4 py-3.5">
+                    <td className="px-4 py-3">
                       <ScoreBadge score={lead.score} />
                     </td>
-                    <td className="px-4 py-3.5">
+                    <td className="px-4 py-3">
                       {lead.latestAudit ? (
                         <div className="space-y-1">
                           <CacheOriginBadge fromCache={lead.latestAudit.fromCache} />
-                          <p className="text-xs text-slate-500">
+                          <p className="text-xs text-neutral-600 tabular-nums">
                             Perf {lead.latestAudit.performanceScore} · SEO{' '}
                             {lead.latestAudit.seoScore} ·{' '}
-                            {lead.latestAudit.sslValid ? 'SSL OK' : 'SSL Issue'}
+                            {lead.latestAudit.sslValid ? 'SSL OK' : 'SSL Fail'}
                           </p>
                         </div>
                       ) : (
-                        <span className="text-xs text-slate-400">Not audited</span>
+                        <span className="text-xs text-neutral-400">Not audited</span>
                       )}
                     </td>
-                    <td className="px-4 py-3.5 text-xs text-slate-600">
+                    <td className="px-4 py-3 text-xs text-neutral-600">
                       {lead.assignedTo ? lead.assignedTo.name : 'Unassigned'}
                     </td>
-                    <td className="px-4 py-3.5">
+                    <td className="px-4 py-3">
                       <div className="flex items-center justify-end gap-1.5">
                         <button
                           type="button"
                           onClick={() => setInspectorState({ lead, tab: 'audit' })}
-                          className="inline-flex items-center gap-1 rounded-lg border border-indigo-200 bg-indigo-50 px-2.5 py-1.5 text-xs font-semibold text-indigo-700 hover:bg-indigo-100"
+                          className="rounded-md bg-black px-2.5 py-1 text-xs font-medium text-white hover:bg-neutral-800"
                         >
-                          <Activity className="h-3.5 w-3.5" aria-hidden="true" />
-                          <span>Audit</span>
+                          Audit
                         </button>
                         <button
                           type="button"
                           onClick={() => setInspectorState({ lead, tab: 'outreach' })}
-                          className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
-                          title="Send outreach email"
+                          className="rounded-md border border-neutral-300 bg-white px-2.5 py-1 text-xs font-medium text-black hover:bg-neutral-100"
                         >
-                          <Mail className="h-3.5 w-3.5" aria-hidden="true" />
-                          <span className="hidden sm:inline">Email</span>
+                          Email
                         </button>
                         {canManageLeads && (
                           <button
                             type="button"
                             onClick={() => setFormState({ open: true, mode: 'edit', lead })}
-                            className="rounded-lg border border-slate-200 p-1.5 text-slate-600 hover:bg-slate-100 hover:text-slate-900"
+                            className="rounded-md border border-neutral-300 bg-white px-2.5 py-1 text-xs font-medium text-black hover:bg-neutral-100"
                             aria-label={`Edit ${lead.companyName}`}
                           >
-                            <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+                            Edit
                           </button>
                         )}
                         {canDeleteLeads && (
                           <button
                             type="button"
                             onClick={() => setDeleteTarget(lead)}
-                            className="rounded-lg border border-rose-200 p-1.5 text-rose-600 hover:bg-rose-50 hover:text-rose-700"
+                            className="rounded-md border border-neutral-300 bg-white px-2.5 py-1 text-xs font-medium text-neutral-700 hover:border-black hover:text-black"
                             aria-label={`Delete ${lead.companyName}`}
                           >
-                            <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                            Delete
                           </button>
                         )}
                       </div>
@@ -534,19 +496,19 @@ export function LeadsPage(): React.JSX.Element {
           </div>
         )}
 
-        {/* Pagination footer */}
         {meta && meta.total > 0 && (
-          <div className="flex flex-col gap-3 border-t border-slate-200 bg-slate-50 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
-            <p className="text-xs text-slate-600">
-              Page <strong>{meta.page}</strong> of <strong>{Math.max(1, meta.totalPages)}</strong> ·{' '}
-              <strong>{meta.total}</strong> total lead{meta.total === 1 ? '' : 's'}
+          <div className="flex flex-col gap-3 border-t border-neutral-200 bg-neutral-50 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
+            <p className="text-xs text-neutral-600 tabular-nums">
+              Page <strong className="text-black">{meta.page}</strong> of{' '}
+              <strong className="text-black">{Math.max(1, meta.totalPages)}</strong> ·{' '}
+              <strong className="text-black">{meta.total}</strong> total
             </p>
             <div className="flex items-center gap-2">
               <button
                 type="button"
                 disabled={meta.page <= 1}
                 onClick={() => setPage((p) => Math.max(1, p - 1))}
-                className="inline-flex items-center gap-1 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-50"
+                className="inline-flex items-center gap-1 rounded-md border border-neutral-300 bg-white px-2.5 py-1 text-xs font-medium text-black hover:bg-neutral-100 disabled:cursor-not-allowed disabled:opacity-40"
               >
                 <ChevronLeft className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>Previous</span>
@@ -555,7 +517,7 @@ export function LeadsPage(): React.JSX.Element {
                 type="button"
                 disabled={meta.page >= meta.totalPages}
                 onClick={() => setPage((p) => p + 1)}
-                className="inline-flex items-center gap-1 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-50"
+                className="inline-flex items-center gap-1 rounded-md border border-neutral-300 bg-white px-2.5 py-1 text-xs font-medium text-black hover:bg-neutral-100 disabled:cursor-not-allowed disabled:opacity-40"
               >
                 <span>Next</span>
                 <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
@@ -582,27 +544,27 @@ export function LeadsPage(): React.JSX.Element {
 
       <BulkAuditModal summary={bulkSummary} onClose={() => setBulkSummary(null)} />
 
-      {/* Delete confirmation modal (ADMIN only) */}
+      {/* Delete confirmation modal */}
       {deleteTarget && (
         <div
           role="dialog"
           aria-modal="true"
           aria-labelledby="delete-lead-title"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
         >
-          <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-6 shadow-xl">
-            <h2 id="delete-lead-title" className="text-lg font-bold text-slate-900">
-              Delete Lead?
+          <div className="w-full max-w-md rounded-lg border border-neutral-300 bg-white p-5 shadow-xl">
+            <h2 id="delete-lead-title" className="text-base font-semibold text-black">
+              Delete Lead
             </h2>
-            <p className="mt-2 text-sm text-slate-600">
-              Permanently delete <strong>{deleteTarget.companyName}</strong> ({deleteTarget.domain})
-              and all associated audit reports? This action cannot be undone.
+            <p className="mt-2 text-sm text-neutral-600">
+              Delete <strong className="text-black">{deleteTarget.companyName}</strong> (
+              {deleteTarget.domain}) and all audit reports?
             </p>
-            <div className="mt-6 flex justify-end gap-3">
+            <div className="mt-5 flex justify-end gap-2">
               <button
                 type="button"
                 onClick={() => setDeleteTarget(null)}
-                className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50"
+                className="rounded-md border border-neutral-300 bg-white px-3.5 py-1.5 text-xs font-medium text-black hover:bg-neutral-100"
               >
                 Cancel
               </button>
@@ -610,9 +572,9 @@ export function LeadsPage(): React.JSX.Element {
                 type="button"
                 disabled={deleteLead.isPending}
                 onClick={() => void handleConfirmDelete()}
-                className="rounded-lg bg-rose-600 px-4 py-2 text-sm font-semibold text-white hover:bg-rose-700 disabled:opacity-60"
+                className="rounded-md bg-black px-3.5 py-1.5 text-xs font-medium text-white hover:bg-neutral-800 disabled:opacity-50"
               >
-                {deleteLead.isPending ? 'Deleting...' : 'Delete Lead'}
+                {deleteLead.isPending ? 'Deleting...' : 'Delete'}
               </button>
             </div>
           </div>
@@ -621,4 +583,3 @@ export function LeadsPage(): React.JSX.Element {
     </div>
   );
 }
-

@@ -1,4 +1,3 @@
-import { ShieldAlert } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 
@@ -6,30 +5,26 @@ export function UnauthorizedPage(): React.JSX.Element {
   const { user } = useAuth();
 
   return (
-    <div className="mx-auto max-w-lg py-16 text-center">
-      <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-rose-100 text-rose-600">
-        <ShieldAlert className="h-6 w-6" aria-hidden="true" />
-      </div>
-      <h1 className="mt-4 text-2xl font-bold text-slate-900">Access Restricted</h1>
-      <p className="mt-2 text-sm text-slate-600">
-        Your current role ({user?.role ?? 'UNKNOWN'}) does not have permission to view this page.
-        Backend RBAC enforces workspace permissions on every API route.
+    <div className="mx-auto max-w-md py-16 text-center">
+      <p className="font-mono text-xs text-neutral-500">403</p>
+      <h1 className="mt-2 text-xl font-semibold text-black">Access Restricted</h1>
+      <p className="mt-2 text-sm text-neutral-600">
+        Role {user?.role ?? 'UNKNOWN'} cannot access this page.
       </p>
       <div className="mt-6 flex items-center justify-center gap-3">
         <Link
           to="/dashboard"
-          className="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700"
+          className="rounded-md bg-black px-4 py-2 text-sm font-medium text-white hover:bg-neutral-800"
         >
-          Back to Dashboard
+          Dashboard
         </Link>
         <Link
           to="/leads"
-          className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50"
+          className="rounded-md border border-neutral-300 bg-white px-4 py-2 text-sm font-medium text-black hover:bg-neutral-100"
         >
-          Open Leads
+          Leads &amp; Audits
         </Link>
       </div>
     </div>
   );
 }
-

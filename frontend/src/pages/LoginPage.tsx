@@ -1,4 +1,3 @@
-import { Activity, Lock, Mail } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { ErrorAlert } from '../components/ui/ErrorAlert';
@@ -45,8 +44,7 @@ export function LoginPage(): React.JSX.Element {
       const session = await login({ email: email.trim(), password });
       pushToast({
         variant: 'success',
-        title: `Welcome back, ${session.user.name}`,
-        description: `Signed in to ${session.workspace.name} (${session.user.role})`,
+        title: `Signed in as ${session.user.name}`,
       });
       navigate(extractRedirectTarget(location.state), { replace: true });
     } catch (err: unknown) {
@@ -57,96 +55,82 @@ export function LoginPage(): React.JSX.Element {
   }
 
   return (
-    <div className="flex min-h-screen flex-col justify-center bg-slate-50 px-4 py-12 sm:px-6 lg:px-8">
-      <div className="mx-auto w-full max-w-md">
-        <div className="flex items-center justify-center gap-2.5">
-          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-indigo-600 text-white shadow-sm">
-            <Activity className="h-5 w-5" aria-hidden="true" />
-          </div>
-          <span className="text-xl font-bold tracking-tight text-slate-900">LeadPulse SaaS</span>
-        </div>
+    <div className="flex min-h-screen flex-col justify-center bg-white px-4 py-12 sm:px-6">
+      <div className="mx-auto w-full max-w-sm">
+        <p className="text-lg font-semibold tracking-tight text-black">LeadPulse</p>
 
-        <div className="mt-8 rounded-2xl border border-slate-200 bg-white p-8 shadow-sm">
-          <h1 className="text-xl font-bold text-slate-900">Sign in to your workspace</h1>
-          <p className="mt-1 text-sm text-slate-600">
-            Access domain audits, lead pipelines, automated outreach, and workspace billing.
-          </p>
+        <div className="mt-6 rounded-lg border border-neutral-200 bg-white p-6">
+          <h1 className="text-lg font-semibold text-black">Sign in</h1>
 
           {sessionExpiredReason && (
             <div
               role="status"
-              className="mt-5 rounded-xl border border-amber-200 bg-amber-50 p-3.5 text-sm text-amber-900"
+              className="mt-4 rounded-md border border-neutral-300 bg-neutral-50 p-3 text-xs text-black"
             >
               {sessionExpiredReason}
             </div>
           )}
 
           {error !== null && (
-            <div className="mt-5">
+            <div className="mt-4">
               <ErrorAlert error={error} title="Unable to sign in" />
             </div>
           )}
 
-          <form onSubmit={(e) => void handleSubmit(e)} className="mt-6 space-y-4">
+          <form onSubmit={(e) => void handleSubmit(e)} className="mt-5 space-y-4">
             <div>
-              <label htmlFor="login-email" className="block text-sm font-medium text-slate-700">
-                Work email
+              <label htmlFor="login-email" className="block text-xs font-medium text-neutral-700">
+                Email
               </label>
-              <div className="relative mt-1.5">
-                <Mail
-                  className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-slate-400"
-                  aria-hidden="true"
-                />
-                <input
-                  id="login-email"
-                  name="email"
-                  type="email"
-                  required
-                  autoComplete="email"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  placeholder="you@agency.com"
-                  className="w-full rounded-lg border border-slate-300 bg-white py-2.5 pr-3 pl-9 text-sm text-slate-900 shadow-xs transition focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 focus:outline-none"
-                />
-              </div>
+              <input
+                id="login-email"
+                name="email"
+                type="email"
+                required
+                autoComplete="email"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                placeholder="you@company.com"
+                className="mt-1.5 w-full rounded-md border border-neutral-300 bg-white px-3 py-2 text-sm text-black transition focus:border-black focus:ring-1 focus:ring-black focus:outline-none"
+              />
             </div>
 
             <div>
-              <label htmlFor="login-password" className="block text-sm font-medium text-slate-700">
+              <label
+                htmlFor="login-password"
+                className="block text-xs font-medium text-neutral-700"
+              >
                 Password
               </label>
-              <div className="relative mt-1.5">
-                <Lock
-                  className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-slate-400"
-                  aria-hidden="true"
-                />
-                <input
-                  id="login-password"
-                  name="password"
-                  type="password"
-                  required
-                  autoComplete="current-password"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  placeholder="Enter your password"
-                  className="w-full rounded-lg border border-slate-300 bg-white py-2.5 pr-3 pl-9 text-sm text-slate-900 shadow-xs transition focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 focus:outline-none"
-                />
-              </div>
+              <input
+                id="login-password"
+                name="password"
+                type="password"
+                required
+                autoComplete="current-password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder="Enter password"
+                className="mt-1.5 w-full rounded-md border border-neutral-300 bg-white px-3 py-2 text-sm text-black transition focus:border-black focus:ring-1 focus:ring-black focus:outline-none"
+              />
             </div>
 
             <button
               type="submit"
               disabled={submitting}
-              className="mt-2 flex w-full items-center justify-center rounded-lg bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white shadow-xs transition hover:bg-indigo-700 focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2 focus:outline-none disabled:cursor-not-allowed disabled:opacity-60"
+              className="w-full rounded-md bg-black px-4 py-2 text-sm font-medium text-white transition hover:bg-neutral-800 focus:ring-2 focus:ring-black focus:ring-offset-2 focus:outline-none disabled:cursor-not-allowed disabled:opacity-50"
             >
               {submitting ? 'Signing in...' : 'Sign in'}
             </button>
           </form>
 
-          <p className="mt-6 text-center text-sm text-slate-600">
-            New to LeadPulse?{' '}
-            <Link to="/register" className="font-semibold text-indigo-600 hover:text-indigo-700">
-              Create a workspace
+          <p className="mt-5 text-center text-xs text-neutral-600">
+            No account?{' '}
+            <Link
+              to="/register"
+              className="font-medium text-black underline underline-offset-2 hover:text-neutral-700"
+            >
+              Create workspace
             </Link>
           </p>
         </div>
@@ -154,4 +138,3 @@ export function LoginPage(): React.JSX.Element {
     </div>
   );
 }
-

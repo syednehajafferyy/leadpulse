@@ -1,4 +1,4 @@
-import { AlertCircle, CheckCircle2, Info, X } from 'lucide-react';
+import { X } from 'lucide-react';
 import {
   createContext,
   useCallback,
@@ -33,16 +33,13 @@ export function ToastProvider({ children }: { readonly children: ReactNode }): R
     setToasts((prev) => prev.filter((item) => item.id !== id));
   }, []);
 
-  const pushToast = useCallback(
-    (toast: Omit<ToastItem, 'id'>) => {
-      const id = nextIdRef.current++;
-      setToasts((prev) => [...prev.slice(-3), { ...toast, id }]);
-      window.setTimeout(() => {
-        setToasts((prev) => prev.filter((item) => item.id !== id));
-      }, 6000);
-    },
-    [],
-  );
+  const pushToast = useCallback((toast: Omit<ToastItem, 'id'>) => {
+    const id = nextIdRef.current++;
+    setToasts((prev) => [...prev.slice(-3), { ...toast, id }]);
+    window.setTimeout(() => {
+      setToasts((prev) => prev.filter((item) => item.id !== id));
+    }, 6000);
+  }, []);
 
   const value = useMemo<ToastContextValue>(
     () => ({ pushToast, dismissToast }),
@@ -59,36 +56,36 @@ export function ToastProvider({ children }: { readonly children: ReactNode }): R
       >
         {toasts.map((toast) => {
           const styles =
-            toast.variant === 'success'
-              ? 'border-emerald-200 bg-emerald-50 text-emerald-950'
-              : toast.variant === 'error'
-                ? 'border-rose-200 bg-rose-50 text-rose-950'
-                : 'border-sky-200 bg-sky-50 text-sky-950';
-
-          const Icon =
-            toast.variant === 'success'
-              ? CheckCircle2
-              : toast.variant === 'error'
-                ? AlertCircle
-                : Info;
+            toast.variant === 'error'
+              ? 'border-black bg-black text-white'
+              : 'border-neutral-300 bg-white text-black';
 
           return (
             <div
               key={toast.id}
               role="status"
-              className={`pointer-events-auto flex items-start gap-3 rounded-xl border p-3.5 shadow-lg ${styles}`}
+              className={`pointer-events-auto flex items-start justify-between gap-3 rounded-md border p-3.5 shadow-md ${styles}`}
             >
-              <Icon className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
               <div className="min-w-0 flex-1">
-                <p className="text-sm font-semibold">{toast.title}</p>
+                <p className="text-sm font-medium">{toast.title}</p>
                 {toast.description && (
-                  <p className="mt-0.5 text-xs opacity-90 break-words">{toast.description}</p>
+                  <p
+                    className={`mt-0.5 text-xs break-words ${
+                      toast.variant === 'error' ? 'text-neutral-300' : 'text-neutral-600'
+                    }`}
+                  >
+                    {toast.description}
+                  </p>
                 )}
               </div>
               <button
                 type="button"
                 onClick={() => dismissToast(toast.id)}
-                className="rounded p-0.5 opacity-70 transition hover:opacity-100"
+                className={`rounded p-0.5 transition ${
+                  toast.variant === 'error'
+                    ? 'text-neutral-300 hover:text-white'
+                    : 'text-neutral-500 hover:text-black'
+                }`}
                 aria-label="Dismiss notification"
               >
                 <X className="h-4 w-4" />
@@ -108,4 +105,3 @@ export function useToast(): ToastContextValue {
   }
   return ctx;
 }
-

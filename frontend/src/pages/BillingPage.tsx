@@ -1,15 +1,4 @@
-import {
-  CheckCircle2,
-  ChevronLeft,
-  ChevronRight,
-  Coins,
-  CreditCard,
-  ExternalLink,
-  RefreshCw,
-  Shield,
-  Sliders,
-  Webhook,
-} from 'lucide-react';
+import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { useEffect, useState, type FormEvent } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { Can } from '../components/guards/RoleGuard';
@@ -54,7 +43,6 @@ export function BillingPage(): React.JSX.Element {
   const createCheckout = useCreateCheckout();
   const overrideQuota = useOverrideQuota();
 
-  // ADMIN console states
   const [adminTab, setAdminTab] = useState<'webhooks' | 'transactions' | 'quota'>('webhooks');
   const [webhookPage, setWebhookPage] = useState(1);
   const [txPage, setTxPage] = useState(1);
@@ -62,7 +50,6 @@ export function BillingPage(): React.JSX.Element {
   const webhooksQuery = useWebhookLogs(webhookPage, 10, isAdmin && adminTab === 'webhooks');
   const transactionsQuery = useCreditTransactions(txPage, 10, isAdmin && adminTab === 'transactions');
 
-  // Quota override form state
   const [quotaCredits, setQuotaCredits] = useState('');
   const [quotaPlanTier, setQuotaPlanTier] = useState<'' | PlanTier>('');
   const [quotaNote, setQuotaNote] = useState('');
@@ -87,8 +74,8 @@ export function BillingPage(): React.JSX.Element {
       const result = await createCheckout.mutateAsync(packId);
       pushToast({
         variant: 'info',
-        title: 'Redirecting to Stripe Test Checkout',
-        description: `Opening session ${result.sessionId} for ${result.pack.name}.`,
+        title: 'Opening Stripe Checkout',
+        description: result.pack.name,
       });
       window.location.assign(result.checkoutUrl);
     } catch (err: unknown) {
@@ -100,7 +87,7 @@ export function BillingPage(): React.JSX.Element {
 
   async function handleRefreshBalance(): Promise<void> {
     await Promise.all([summaryQuery.refetch(), refreshProfile()]);
-    pushToast({ variant: 'info', title: 'Workspace credit balance refreshed' });
+    pushToast({ variant: 'info', title: 'Credit balance refreshed' });
   }
 
   async function handleQuotaSubmit(event: FormEvent<HTMLFormElement>): Promise<void> {
@@ -122,8 +109,8 @@ export function BillingPage(): React.JSX.Element {
       setQuotaNote('');
       pushToast({
         variant: 'success',
-        title: 'Workspace quota updated',
-        description: `Balance set to ${updated.auditCredits} credits (${updated.planTier}). Logged as ADMIN_OVERRIDE.`,
+        title: 'Quota updated',
+        description: `${updated.auditCredits} credits (${updated.planTier})`,
       });
     } catch (err: unknown) {
       setQuotaError(err);
@@ -135,37 +122,22 @@ export function BillingPage(): React.JSX.Element {
   return (
     <div className="space-y-6">
       {/* Header */}
-      <div className="flex flex-col gap-4 rounded-2xl border border-slate-200 bg-white p-6 shadow-xs sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <div className="flex flex-wrap items-center gap-2">
-            <h1 className="text-2xl font-bold tracking-tight text-slate-900">
-              Billing &amp; Audit Credits
-            </h1>
-            {activeWorkspace && <PlanTierBadge tier={activeWorkspace.planTier} />}
-          </div>
-          <p className="mt-1 text-sm text-slate-600">
-            Purchase Stripe Test Mode audit credit packs. Credits are fulfilled exclusively via
-            signature-verified, idempotent Stripe webhooks.
-          </p>
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex items-center gap-2.5">
+          <h1 className="text-xl font-semibold tracking-tight text-black">Billing</h1>
+          {activeWorkspace && <PlanTierBadge tier={activeWorkspace.planTier} />}
         </div>
 
-        <div className="flex items-center gap-3">
-          <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-2.5 text-right">
-            <p className="text-[11px] font-semibold tracking-wide text-amber-800 uppercase">
-              Available Balance
-            </p>
-            <p className="inline-flex items-center gap-1.5 text-xl font-bold text-amber-950 tabular-nums">
-              <Coins className="h-5 w-5 text-amber-600" aria-hidden="true" />
-              {activeWorkspace?.auditCredits ?? 0}
-            </p>
+        <div className="flex items-center gap-2.5">
+          <div className="rounded-md border border-neutral-300 bg-white px-3 py-1.5 text-xs font-medium text-black tabular-nums">
+            Balance: <strong>{activeWorkspace?.auditCredits ?? 0}</strong> credits
           </div>
           <button
             type="button"
             onClick={() => void handleRefreshBalance()}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+            className="rounded-md border border-neutral-300 bg-white px-3 py-1.5 text-xs font-medium text-black hover:bg-neutral-100"
           >
-            <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>Refresh</span>
+            Refresh
           </button>
         </div>
       </div>
@@ -174,62 +146,52 @@ export function BillingPage(): React.JSX.Element {
       {checkoutReturnStatus === 'success' && (
         <div
           role="status"
-          className="rounded-2xl border border-emerald-200 bg-emerald-50 p-5 text-emerald-950"
+          className="flex flex-col gap-3 rounded-md border border-black bg-neutral-50 p-4 text-xs text-black sm:flex-row sm:items-start sm:justify-between"
         >
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-            <div className="flex items-start gap-3">
-              <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-emerald-600" />
-              <div>
-                <h2 className="text-sm font-bold">Stripe Checkout Return Received</h2>
-                {sessionStatusQuery.isLoading ? (
-                  <p className="mt-1 text-xs text-emerald-800">
-                    Verifying checkout session ownership and payment status...
-                  </p>
-                ) : sessionStatusQuery.isError ? (
-                  <p className="mt-1 text-xs text-rose-700">
-                    Unable to verify session {checkoutSessionId}. Credits will still appear once
-                    Stripe delivers the signed webhook.
-                  </p>
-                ) : sessionStatusQuery.data ? (
-                  <div className="mt-1 space-y-1 text-xs text-emerald-900">
-                    <p>
-                      Session <span className="font-mono">{sessionStatusQuery.data.sessionId}</span>{' '}
-                      · Payment status: <strong>{sessionStatusQuery.data.paymentStatus}</strong>
-                      {sessionStatusQuery.data.packId
-                        ? ` · Pack: ${sessionStatusQuery.data.packId}`
-                        : ''}
-                    </p>
-                    <p>{sessionStatusQuery.data.note}</p>
-                  </div>
-                ) : (
-                  <p className="mt-1 text-xs text-emerald-900">
-                    Stripe checkout completed. Credits are granted automatically once the signed
-                    webhook is processed.
-                  </p>
-                )}
-              </div>
-            </div>
-            <button
-              type="button"
-              onClick={() => setSearchParams({})}
-              className="shrink-0 rounded-lg border border-emerald-300 bg-white px-3 py-1.5 text-xs font-semibold text-emerald-800 hover:bg-emerald-100"
-            >
-              Dismiss
-            </button>
+          <div className="space-y-1">
+            <p className="font-semibold">Stripe Checkout Completed</p>
+            {sessionStatusQuery.isLoading ? (
+              <p className="text-neutral-600">Verifying checkout session...</p>
+            ) : sessionStatusQuery.isError ? (
+              <p className="text-neutral-700">
+                Could not verify session {checkoutSessionId}. Credits are applied automatically upon
+                signed Stripe webhook delivery.
+              </p>
+            ) : sessionStatusQuery.data ? (
+              <>
+                <p>
+                  Session <span className="font-mono">{sessionStatusQuery.data.sessionId}</span> ·{' '}
+                  <strong>{sessionStatusQuery.data.paymentStatus}</strong>
+                  {sessionStatusQuery.data.packId ? ` · ${sessionStatusQuery.data.packId}` : ''}
+                </p>
+                <p className="text-neutral-600">{sessionStatusQuery.data.note}</p>
+              </>
+            ) : (
+              <p className="text-neutral-600">
+                Credits are fulfilled automatically via signed Stripe webhook.
+              </p>
+            )}
           </div>
+          <button
+            type="button"
+            onClick={() => setSearchParams({})}
+            className="shrink-0 rounded-md border border-neutral-300 bg-white px-3 py-1 text-xs font-medium text-black hover:bg-neutral-100"
+          >
+            Dismiss
+          </button>
         </div>
       )}
 
       {checkoutReturnStatus === 'cancelled' && (
         <div
           role="status"
-          className="flex items-center justify-between gap-4 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950"
+          className="flex items-center justify-between gap-4 rounded-md border border-neutral-300 bg-neutral-50 p-3.5 text-xs text-black"
         >
-          <span>Stripe Checkout was cancelled. No charges were made and no credits changed.</span>
+          <span>Checkout cancelled. No charges were made.</span>
           <button
             type="button"
             onClick={() => setSearchParams({})}
-            className="rounded-lg border border-amber-300 bg-white px-3 py-1 text-xs font-semibold text-amber-900"
+            className="rounded-md border border-neutral-300 bg-white px-3 py-1 text-xs font-medium text-black hover:bg-neutral-100"
           >
             Dismiss
           </button>
@@ -248,50 +210,40 @@ export function BillingPage(): React.JSX.Element {
         <ErrorAlert error={checkoutError} title="Unable to initiate Stripe Checkout" />
       )}
 
-      {/* Credit Pack Cards */}
+      {/* Credit Packs */}
       <div className="space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="text-lg font-bold text-slate-900">Audit Credit Packs (Stripe Test Mode)</h2>
+          <h2 className="text-sm font-semibold text-black">Credit Packs</h2>
           {summaryQuery.data && (
-            <span
-              className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold ring-1 ring-inset ${
-                summaryQuery.data.stripeConfigured
-                  ? 'bg-emerald-50 text-emerald-700 ring-emerald-200'
-                  : 'bg-amber-50 text-amber-800 ring-amber-200'
-              }`}
-            >
+            <span className="rounded border border-neutral-300 bg-white px-2 py-0.5 text-[11px] font-medium text-neutral-700">
               {summaryQuery.data.stripeConfigured
-                ? 'Stripe Test Mode Configured'
-                : 'Stripe Test Key Not Set in backend/.env'}
+                ? 'Stripe Test Mode Ready'
+                : 'Stripe Test Key Not Configured'}
             </span>
           )}
         </div>
 
         {summaryQuery.isLoading ? (
-          <div className="rounded-2xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-500">
-            Loading credit pack catalog...
+          <div className="rounded-lg border border-neutral-200 bg-white p-8 text-center text-sm text-neutral-500">
+            Loading credit packs...
           </div>
         ) : (
           <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
             {(summaryQuery.data?.creditPacks ?? []).map((pack) => (
               <div
                 key={pack.id}
-                className="flex flex-col justify-between rounded-2xl border border-slate-200 bg-white p-6 shadow-xs transition hover:border-indigo-300"
+                className="flex flex-col justify-between rounded-lg border border-neutral-200 bg-white p-5"
               >
                 <div>
                   <div className="flex items-center justify-between gap-2">
-                    <h3 className="text-base font-bold text-slate-900">{pack.name}</h3>
+                    <h3 className="text-sm font-semibold text-black">{pack.name}</h3>
                     <PlanTierBadge tier={pack.planTier} />
                   </div>
-                  <p className="mt-2 text-sm text-slate-600">{pack.description}</p>
-                  <div className="mt-4 flex items-baseline gap-1">
-                    <span className="text-3xl font-bold text-slate-900 tabular-nums">
-                      {formatUsdCents(pack.amountCents, pack.currency)}
-                    </span>
-                    <span className="text-xs font-medium text-slate-500">one-time test pack</span>
-                  </div>
-                  <p className="mt-1 text-sm font-semibold text-indigo-700">
-                    +{pack.credits} live audit credits
+                  <p className="mt-3 text-2xl font-semibold text-black tabular-nums">
+                    {formatUsdCents(pack.amountCents, pack.currency)}
+                  </p>
+                  <p className="mt-1 text-xs font-medium text-neutral-700 tabular-nums">
+                    +{pack.credits} audit credits
                   </p>
                 </div>
 
@@ -299,13 +251,9 @@ export function BillingPage(): React.JSX.Element {
                   type="button"
                   disabled={launchingPackId !== null}
                   onClick={() => void handleStartCheckout(pack.id)}
-                  className="mt-6 inline-flex w-full items-center justify-center gap-2 rounded-lg bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white shadow-xs transition hover:bg-indigo-700 disabled:opacity-60"
+                  className="mt-5 w-full rounded-md bg-black px-4 py-2 text-xs font-medium text-white transition hover:bg-neutral-800 disabled:opacity-50"
                 >
-                  <CreditCard className="h-4 w-4" aria-hidden="true" />
-                  <span>
-                    {launchingPackId === pack.id ? 'Creating Session...' : 'Purchase via Stripe'}
-                  </span>
-                  <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+                  {launchingPackId === pack.id ? 'Creating Session...' : 'Purchase via Stripe'}
                 </button>
               </div>
             ))}
@@ -317,101 +265,91 @@ export function BillingPage(): React.JSX.Element {
       <Can roles={['ADMIN']}>
         <section
           aria-label="Admin billing console"
-          className="rounded-2xl border border-slate-200 bg-white shadow-xs"
+          className="overflow-hidden rounded-lg border border-neutral-200 bg-white"
         >
-          <div className="border-b border-slate-200 px-6 py-4">
-            <div className="flex items-center gap-2">
-              <Shield className="h-5 w-5 text-violet-600" aria-hidden="true" />
-              <h2 className="text-lg font-bold text-slate-900">ADMIN Billing Console</h2>
-            </div>
-            <p className="mt-0.5 text-xs text-slate-500">
-              Inspect signature-verified Stripe webhook audit logs, review workspace credit
-              transactions, or apply manual quota overrides.
-            </p>
+          <div className="border-b border-neutral-200 px-5 py-3.5">
+            <h2 className="text-sm font-semibold text-black">ADMIN Billing Console</h2>
           </div>
 
-          <div className="flex flex-wrap border-b border-slate-200 bg-slate-50 px-6">
+          <div className="flex flex-wrap border-b border-neutral-200 bg-neutral-50 px-5">
             <button
               type="button"
               onClick={() => setAdminTab('webhooks')}
-              className={`inline-flex items-center gap-1.5 border-b-2 px-4 py-3 text-sm font-semibold ${
+              className={`border-b-2 px-4 py-2.5 text-xs font-medium ${
                 adminTab === 'webhooks'
-                  ? 'border-violet-600 text-violet-700'
-                  : 'border-transparent text-slate-600 hover:text-slate-900'
+                  ? 'border-black text-black'
+                  : 'border-transparent text-neutral-500 hover:text-black'
               }`}
             >
-              <Webhook className="h-4 w-4" aria-hidden="true" />
-              <span>Webhook Audit Logs</span>
+              Webhook Audit Logs
             </button>
             <button
               type="button"
               onClick={() => setAdminTab('transactions')}
-              className={`inline-flex items-center gap-1.5 border-b-2 px-4 py-3 text-sm font-semibold ${
+              className={`border-b-2 px-4 py-2.5 text-xs font-medium ${
                 adminTab === 'transactions'
-                  ? 'border-violet-600 text-violet-700'
-                  : 'border-transparent text-slate-600 hover:text-slate-900'
+                  ? 'border-black text-black'
+                  : 'border-transparent text-neutral-500 hover:text-black'
               }`}
             >
-              <Coins className="h-4 w-4" aria-hidden="true" />
-              <span>Credit Ledger</span>
+              Credit Ledger
             </button>
             <button
               type="button"
               onClick={() => setAdminTab('quota')}
-              className={`inline-flex items-center gap-1.5 border-b-2 px-4 py-3 text-sm font-semibold ${
+              className={`border-b-2 px-4 py-2.5 text-xs font-medium ${
                 adminTab === 'quota'
-                  ? 'border-violet-600 text-violet-700'
-                  : 'border-transparent text-slate-600 hover:text-slate-900'
+                  ? 'border-black text-black'
+                  : 'border-transparent text-neutral-500 hover:text-black'
               }`}
             >
-              <Sliders className="h-4 w-4" aria-hidden="true" />
-              <span>Quota Override</span>
+              Quota Override
             </button>
           </div>
 
-          <div className="p-6">
+          <div className="p-5">
             {adminTab === 'webhooks' && (
               <div className="space-y-4">
                 {webhooksQuery.isError && (
                   <ErrorAlert error={webhooksQuery.error} title="Unable to load webhook logs" />
                 )}
                 {webhooksQuery.isLoading ? (
-                  <p className="text-sm text-slate-500">Loading webhook audit logs...</p>
+                  <p className="text-sm text-neutral-500">Loading webhook logs...</p>
                 ) : !webhooksQuery.data || webhooksQuery.data.data.length === 0 ? (
-                  <p className="text-sm text-slate-500">
-                    No Stripe webhook events recorded for this workspace yet.
-                  </p>
+                  <p className="text-sm text-neutral-500">No webhook events recorded.</p>
                 ) : (
                   <>
                     <div className="overflow-x-auto">
-                      <table className="min-w-full divide-y divide-slate-200 text-left text-xs">
-                        <thead className="bg-slate-50 font-semibold text-slate-500 uppercase">
+                      <table className="min-w-full divide-y divide-neutral-200 text-left text-xs">
+                        <thead className="bg-neutral-50 font-medium text-neutral-500 uppercase">
                           <tr>
-                            <th className="px-4 py-2.5">External Event ID</th>
+                            <th className="px-4 py-2.5">Event ID</th>
                             <th className="px-4 py-2.5">Type</th>
                             <th className="px-4 py-2.5">Status</th>
                             <th className="px-4 py-2.5">Amount</th>
-                            <th className="px-4 py-2.5">Credits Added</th>
-                            <th className="px-4 py-2.5">Processed At</th>
+                            <th className="px-4 py-2.5">Credits</th>
+                            <th className="px-4 py-2.5">Processed</th>
                           </tr>
                         </thead>
-                        <tbody className="divide-y divide-slate-100 bg-white">
+                        <tbody className="divide-y divide-neutral-200 bg-white">
                           {webhooksQuery.data.data.map((ev) => (
                             <tr key={ev.id}>
-                              <td className="px-4 py-3 font-mono text-slate-900">
+                              <td className="px-4 py-3 font-mono text-black">
                                 {ev.externalEventId}
                               </td>
-                              <td className="px-4 py-3 font-mono text-slate-700">{ev.eventType}</td>
+                              <td className="px-4 py-3 font-mono text-neutral-700">
+                                {ev.eventType}
+                              </td>
                               <td className="px-4 py-3">
                                 <WebhookStatusBadge status={ev.status} />
                               </td>
                               <td className="px-4 py-3 tabular-nums">
                                 {formatUsdCents(ev.amount, ev.currency)}
                               </td>
-                              <td className="px-4 py-3 font-semibold text-emerald-700 tabular-nums">
+                              <td className="px-4 py-3 font-medium text-black tabular-nums">
                                 +{ev.creditsAdded}
                               </td>
-                              <td className="px-4 py-3 text-slate-500">
+                              <td className="px-4 py-3 text-neutral-500">
                                 {new Date(ev.processedAt).toLocaleString()}
                               </td>
                             </tr>
@@ -421,7 +359,7 @@ export function BillingPage(): React.JSX.Element {
                     </div>
 
                     {webhooksQuery.data.meta.totalPages > 1 && (
-                      <div className="flex items-center justify-between pt-2 text-xs text-slate-600">
+                      <div className="flex items-center justify-between pt-2 text-xs text-neutral-600">
                         <span>
                           Page {webhooksQuery.data.meta.page} of{' '}
                           {webhooksQuery.data.meta.totalPages}
@@ -431,7 +369,7 @@ export function BillingPage(): React.JSX.Element {
                             type="button"
                             disabled={webhookPage <= 1}
                             onClick={() => setWebhookPage((p) => Math.max(1, p - 1))}
-                            className="inline-flex items-center gap-1 rounded-lg border border-slate-300 px-2.5 py-1 font-semibold disabled:opacity-50"
+                            className="inline-flex items-center gap-1 rounded-md border border-neutral-300 px-2.5 py-1 font-medium text-black disabled:opacity-40"
                           >
                             <ChevronLeft className="h-3.5 w-3.5" /> Prev
                           </button>
@@ -439,7 +377,7 @@ export function BillingPage(): React.JSX.Element {
                             type="button"
                             disabled={webhookPage >= webhooksQuery.data.meta.totalPages}
                             onClick={() => setWebhookPage((p) => p + 1)}
-                            className="inline-flex items-center gap-1 rounded-lg border border-slate-300 px-2.5 py-1 font-semibold disabled:opacity-50"
+                            className="inline-flex items-center gap-1 rounded-md border border-neutral-300 px-2.5 py-1 font-medium text-black disabled:opacity-40"
                           >
                             Next <ChevronRight className="h-3.5 w-3.5" />
                           </button>
@@ -460,14 +398,14 @@ export function BillingPage(): React.JSX.Element {
                   />
                 )}
                 {transactionsQuery.isLoading ? (
-                  <p className="text-sm text-slate-500">Loading credit ledger...</p>
+                  <p className="text-sm text-neutral-500">Loading credit ledger...</p>
                 ) : !transactionsQuery.data || transactionsQuery.data.data.length === 0 ? (
-                  <p className="text-sm text-slate-500">No credit transactions recorded yet.</p>
+                  <p className="text-sm text-neutral-500">No credit transactions recorded.</p>
                 ) : (
                   <>
                     <div className="overflow-x-auto">
-                      <table className="min-w-full divide-y divide-slate-200 text-left text-xs">
-                        <thead className="bg-slate-50 font-semibold text-slate-500 uppercase">
+                      <table className="min-w-full divide-y divide-neutral-200 text-left text-xs">
+                        <thead className="bg-neutral-50 font-medium text-neutral-500 uppercase">
                           <tr>
                             <th className="px-4 py-2.5">Delta</th>
                             <th className="px-4 py-2.5">Reason</th>
@@ -475,23 +413,19 @@ export function BillingPage(): React.JSX.Element {
                             <th className="px-4 py-2.5">Timestamp</th>
                           </tr>
                         </thead>
-                        <tbody className="divide-y divide-slate-100 bg-white">
+                        <tbody className="divide-y divide-neutral-200 bg-white">
                           {transactionsQuery.data.data.map((tx) => (
                             <tr key={tx.id}>
-                              <td
-                                className={`px-4 py-3 font-bold tabular-nums ${
-                                  tx.delta >= 0 ? 'text-emerald-700' : 'text-rose-700'
-                                }`}
-                              >
+                              <td className="px-4 py-3 font-semibold text-black tabular-nums">
                                 {tx.delta >= 0 ? `+${tx.delta}` : tx.delta}
                               </td>
                               <td className="px-4 py-3">
                                 <TransactionReasonLabel reason={tx.reason} />
                               </td>
-                              <td className="px-4 py-3 font-mono text-slate-600">
+                              <td className="px-4 py-3 font-mono text-neutral-600">
                                 {tx.referenceId ?? '—'}
                               </td>
-                              <td className="px-4 py-3 text-slate-500">
+                              <td className="px-4 py-3 text-neutral-500">
                                 {new Date(tx.createdAt).toLocaleString()}
                               </td>
                             </tr>
@@ -501,7 +435,7 @@ export function BillingPage(): React.JSX.Element {
                     </div>
 
                     {transactionsQuery.data.meta.totalPages > 1 && (
-                      <div className="flex items-center justify-between pt-2 text-xs text-slate-600">
+                      <div className="flex items-center justify-between pt-2 text-xs text-neutral-600">
                         <span>
                           Page {transactionsQuery.data.meta.page} of{' '}
                           {transactionsQuery.data.meta.totalPages}
@@ -511,7 +445,7 @@ export function BillingPage(): React.JSX.Element {
                             type="button"
                             disabled={txPage <= 1}
                             onClick={() => setTxPage((p) => Math.max(1, p - 1))}
-                            className="inline-flex items-center gap-1 rounded-lg border border-slate-300 px-2.5 py-1 font-semibold disabled:opacity-50"
+                            className="inline-flex items-center gap-1 rounded-md border border-neutral-300 px-2.5 py-1 font-medium text-black disabled:opacity-40"
                           >
                             <ChevronLeft className="h-3.5 w-3.5" /> Prev
                           </button>
@@ -519,7 +453,7 @@ export function BillingPage(): React.JSX.Element {
                             type="button"
                             disabled={txPage >= transactionsQuery.data.meta.totalPages}
                             onClick={() => setTxPage((p) => p + 1)}
-                            className="inline-flex items-center gap-1 rounded-lg border border-slate-300 px-2.5 py-1 font-semibold disabled:opacity-50"
+                            className="inline-flex items-center gap-1 rounded-md border border-neutral-300 px-2.5 py-1 font-medium text-black disabled:opacity-40"
                           >
                             Next <ChevronRight className="h-3.5 w-3.5" />
                           </button>
@@ -532,7 +466,7 @@ export function BillingPage(): React.JSX.Element {
             )}
 
             {adminTab === 'quota' && (
-              <form onSubmit={(e) => void handleQuotaSubmit(e)} className="max-w-lg space-y-4">
+              <form onSubmit={(e) => void handleQuotaSubmit(e)} className="max-w-md space-y-4">
                 {quotaError !== null && (
                   <ErrorAlert error={quotaError} title="Quota override failed" />
                 )}
@@ -540,9 +474,9 @@ export function BillingPage(): React.JSX.Element {
                 <div>
                   <label
                     htmlFor="quota-credits"
-                    className="block text-sm font-medium text-slate-700"
+                    className="block text-xs font-medium text-neutral-700"
                   >
-                    New workspace audit credits (0 – 100,000)
+                    Audit credits (0 – 100,000)
                   </label>
                   <input
                     id="quota-credits"
@@ -552,19 +486,22 @@ export function BillingPage(): React.JSX.Element {
                     max={100000}
                     value={quotaCredits}
                     onChange={(e) => setQuotaCredits(e.target.value)}
-                    className="mt-1.5 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-violet-500 focus:outline-none"
+                    className="mt-1.5 w-full rounded-md border border-neutral-300 bg-white px-3 py-2 text-sm text-black focus:border-black focus:ring-1 focus:ring-black focus:outline-none"
                   />
                 </div>
 
                 <div>
-                  <label htmlFor="quota-tier" className="block text-sm font-medium text-slate-700">
-                    Plan tier override <span className="text-slate-400">(optional)</span>
+                  <label
+                    htmlFor="quota-tier"
+                    className="block text-xs font-medium text-neutral-700"
+                  >
+                    Plan tier <span className="text-neutral-400">(optional)</span>
                   </label>
                   <select
                     id="quota-tier"
                     value={quotaPlanTier}
                     onChange={(e) => setQuotaPlanTier(e.target.value as '' | PlanTier)}
-                    className="mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-violet-500 focus:outline-none"
+                    className="mt-1.5 w-full rounded-md border border-neutral-300 bg-white px-3 py-2 text-sm text-black focus:border-black focus:outline-none"
                   >
                     <option value="">Keep current ({activeWorkspace?.planTier ?? 'STARTER'})</option>
                     <option value="STARTER">STARTER</option>
@@ -574,8 +511,11 @@ export function BillingPage(): React.JSX.Element {
                 </div>
 
                 <div>
-                  <label htmlFor="quota-note" className="block text-sm font-medium text-slate-700">
-                    Audit ledger note <span className="text-slate-400">(optional)</span>
+                  <label
+                    htmlFor="quota-note"
+                    className="block text-xs font-medium text-neutral-700"
+                  >
+                    Note <span className="text-neutral-400">(optional)</span>
                   </label>
                   <input
                     id="quota-note"
@@ -583,17 +523,17 @@ export function BillingPage(): React.JSX.Element {
                     maxLength={200}
                     value={quotaNote}
                     onChange={(e) => setQuotaNote(e.target.value)}
-                    placeholder="Enterprise onboarding bonus"
-                    className="mt-1.5 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-violet-500 focus:outline-none"
+                    placeholder="Manual adjustment reason"
+                    className="mt-1.5 w-full rounded-md border border-neutral-300 bg-white px-3 py-2 text-sm text-black focus:border-black focus:ring-1 focus:ring-black focus:outline-none"
                   />
                 </div>
 
                 <button
                   type="submit"
                   disabled={overrideQuota.isPending}
-                  className="rounded-lg bg-violet-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-violet-700 disabled:opacity-60"
+                  className="rounded-md bg-black px-4 py-2 text-xs font-medium text-white hover:bg-neutral-800 disabled:opacity-50"
                 >
-                  {overrideQuota.isPending ? 'Applying Override...' : 'Apply Quota Override'}
+                  {overrideQuota.isPending ? 'Applying...' : 'Apply Quota Override'}
                 </button>
               </form>
             )}
@@ -603,4 +543,3 @@ export function BillingPage(): React.JSX.Element {
     </div>
   );
 }
-

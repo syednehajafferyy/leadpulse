@@ -7,35 +7,35 @@ import type {
 } from '../../types/api';
 
 const LEAD_STATUS_STYLES: Readonly<Record<LeadStatus, string>> = {
-  NEW: 'bg-slate-100 text-slate-700 ring-slate-200',
-  AUDITED: 'bg-indigo-50 text-indigo-700 ring-indigo-200',
-  CONTACTED: 'bg-amber-50 text-amber-800 ring-amber-200',
-  CONVERTED: 'bg-emerald-50 text-emerald-700 ring-emerald-200',
+  NEW: 'border-neutral-300 bg-white text-neutral-700',
+  AUDITED: 'border-neutral-400 bg-neutral-100 text-black',
+  CONTACTED: 'border-neutral-500 bg-neutral-200 text-black',
+  CONVERTED: 'border-black bg-black text-white',
 };
 
 const ROLE_STYLES: Readonly<Record<UserRole, string>> = {
-  ADMIN: 'bg-violet-50 text-violet-700 ring-violet-200',
-  MANAGER: 'bg-sky-50 text-sky-700 ring-sky-200',
-  AGENT: 'bg-slate-100 text-slate-700 ring-slate-200',
+  ADMIN: 'border-black bg-black text-white',
+  MANAGER: 'border-neutral-400 bg-neutral-100 text-black',
+  AGENT: 'border-neutral-300 bg-white text-neutral-700',
 };
 
 const PLAN_STYLES: Readonly<Record<PlanTier, string>> = {
-  STARTER: 'bg-slate-100 text-slate-700 ring-slate-200',
-  PRO: 'bg-indigo-50 text-indigo-700 ring-indigo-200',
-  ENTERPRISE: 'bg-emerald-50 text-emerald-700 ring-emerald-200',
+  STARTER: 'border-neutral-300 bg-white text-neutral-700',
+  PRO: 'border-neutral-400 bg-neutral-100 text-black',
+  ENTERPRISE: 'border-black bg-black text-white',
 };
 
 const WEBHOOK_STATUS_STYLES: Readonly<Record<WebhookEventStatus, string>> = {
-  PENDING: 'bg-amber-50 text-amber-800 ring-amber-200',
-  PROCESSED: 'bg-emerald-50 text-emerald-700 ring-emerald-200',
-  FAILED: 'bg-rose-50 text-rose-700 ring-rose-200',
-  IGNORED: 'bg-slate-100 text-slate-600 ring-slate-200',
+  PENDING: 'border-neutral-300 bg-white text-neutral-700',
+  PROCESSED: 'border-black bg-black text-white',
+  FAILED: 'border-black bg-white text-black underline',
+  IGNORED: 'border-neutral-300 bg-neutral-100 text-neutral-600',
 };
 
 export function LeadStatusBadge({ status }: { readonly status: LeadStatus }): React.JSX.Element {
   return (
     <span
-      className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ring-1 ring-inset ${LEAD_STATUS_STYLES[status]}`}
+      className={`inline-flex items-center rounded border px-2 py-0.5 text-[11px] font-medium tracking-wide uppercase ${LEAD_STATUS_STYLES[status]}`}
     >
       {status}
     </span>
@@ -45,7 +45,7 @@ export function LeadStatusBadge({ status }: { readonly status: LeadStatus }): Re
 export function RoleBadge({ role }: { readonly role: UserRole }): React.JSX.Element {
   return (
     <span
-      className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold ring-1 ring-inset ${ROLE_STYLES[role]}`}
+      className={`inline-flex items-center rounded border px-2 py-0.5 text-[11px] font-medium tracking-wide uppercase ${ROLE_STYLES[role]}`}
     >
       {role}
     </span>
@@ -55,7 +55,7 @@ export function RoleBadge({ role }: { readonly role: UserRole }): React.JSX.Elem
 export function PlanTierBadge({ tier }: { readonly tier: PlanTier }): React.JSX.Element {
   return (
     <span
-      className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold ring-1 ring-inset ${PLAN_STYLES[tier]}`}
+      className={`inline-flex items-center rounded border px-2 py-0.5 text-[11px] font-medium tracking-wide uppercase ${PLAN_STYLES[tier]}`}
     >
       {tier}
     </span>
@@ -69,7 +69,7 @@ export function WebhookStatusBadge({
 }): React.JSX.Element {
   return (
     <span
-      className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ring-1 ring-inset ${WEBHOOK_STATUS_STYLES[status]}`}
+      className={`inline-flex items-center rounded border px-2 py-0.5 text-[11px] font-medium tracking-wide uppercase ${WEBHOOK_STATUS_STYLES[status]}`}
     >
       {status}
     </span>
@@ -79,14 +79,14 @@ export function WebhookStatusBadge({
 export function ScoreBadge({ score }: { readonly score: number }): React.JSX.Element {
   const tone =
     score >= 70
-      ? 'bg-emerald-50 text-emerald-800 ring-emerald-200'
+      ? 'border-black bg-black text-white'
       : score >= 40
-        ? 'bg-amber-50 text-amber-800 ring-amber-200'
-        : 'bg-slate-100 text-slate-700 ring-slate-200';
+        ? 'border-neutral-400 bg-neutral-100 text-black'
+        : 'border-neutral-300 bg-white text-neutral-700';
 
   return (
     <span
-      className={`inline-flex items-center rounded-md px-2 py-0.5 text-xs font-semibold tabular-nums ring-1 ring-inset ${tone}`}
+      className={`inline-flex items-center rounded border px-2 py-0.5 text-xs font-medium tabular-nums ${tone}`}
     >
       {score}/100
     </span>
@@ -102,13 +102,13 @@ export function CacheOriginBadge({
 }): React.JSX.Element {
   if (fromCache) {
     return (
-      <span className="inline-flex items-center gap-1 rounded-full bg-sky-50 px-2.5 py-0.5 text-xs font-semibold text-sky-700 ring-1 ring-inset ring-sky-200">
+      <span className="inline-flex items-center rounded border border-neutral-300 bg-neutral-100 px-2 py-0.5 text-[11px] font-medium text-black">
         Redis Cached{durationMs !== undefined ? ` (${durationMs}ms)` : ''}
       </span>
     );
   }
   return (
-    <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700 ring-1 ring-inset ring-emerald-200">
+    <span className="inline-flex items-center rounded border border-black bg-black px-2 py-0.5 text-[11px] font-medium text-white">
       Live Audit{durationMs !== undefined ? ` (${durationMs}ms)` : ''}
     </span>
   );
@@ -119,11 +119,9 @@ export function TransactionReasonLabel({
 }: {
   readonly reason: CreditTransactionReason;
 }): React.JSX.Element {
-  const label = reason.replace(/_/g, ' ');
   return (
-    <span className="inline-flex items-center rounded-md bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-700">
-      {label}
+    <span className="inline-flex items-center rounded border border-neutral-300 bg-white px-2 py-0.5 text-[11px] font-medium text-neutral-800">
+      {reason.replace(/_/g, ' ')}
     </span>
   );
 }
-

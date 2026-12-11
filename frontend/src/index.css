@@ -1,2 +1,15 @@
 @import "tailwindcss";
 
+@layer base {
+  html,
+  body {
+    background-color: #ffffff;
+    color: #000000;
+    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+  }
+
+  button:not(:disabled),
+  a[href] {
+    cursor: pointer;
+  }
+}

@@ -9,10 +9,10 @@ export function ProtectedRoute(): React.JSX.Element {
     return (
       <div
         role="status"
-        className="flex min-h-screen flex-col items-center justify-center gap-3 bg-slate-50 p-6"
+        className="flex min-h-screen flex-col items-center justify-center gap-3 bg-white p-6"
       >
-        <div className="h-8 w-8 animate-spin rounded-full border-2 border-indigo-600 border-t-transparent" />
-        <p className="text-sm font-medium text-slate-600">Restoring your workspace session...</p>
+        <div className="h-6 w-6 animate-spin rounded-full border-2 border-black border-t-transparent" />
+        <p className="text-sm text-neutral-600">Loading workspace...</p>
       </div>
     );
   }
@@ -23,4 +23,3 @@ export function ProtectedRoute(): React.JSX.Element {
 
   return <Outlet />;
 }
-

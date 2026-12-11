@@ -1,18 +1,4 @@
-import {
-  CheckCircle2,
-  ChevronDown,
-  ChevronUp,
-  Clock,
-  ExternalLink,
-  Globe,
-  Mail,
-  Play,
-  RefreshCw,
-  Send,
-  ShieldAlert,
-  ShieldCheck,
-  X,
-} from 'lucide-react';
+import { ChevronDown, ChevronUp, X } from 'lucide-react';
 import { useEffect, useState, type FormEvent } from 'react';
 import { useLeadDetail, useRunSingleAudit, useSendAuditEmail } from '../../hooks/useLeads';
 import type {
@@ -106,17 +92,15 @@ function ScoreProgressBar({
   readonly label: string;
   readonly value: number;
 }): React.JSX.Element {
-  const barColor =
-    value >= 80 ? 'bg-emerald-500' : value >= 50 ? 'bg-amber-500' : 'bg-rose-500';
   return (
     <div>
-      <div className="flex items-center justify-between text-xs font-medium text-slate-700">
+      <div className="flex items-center justify-between text-xs text-neutral-700">
         <span>{label}</span>
-        <span className="font-semibold tabular-nums">{value}/100</span>
+        <span className="font-medium text-black tabular-nums">{value}/100</span>
       </div>
-      <div className="mt-1.5 h-2 w-full overflow-hidden rounded-full bg-slate-100">
+      <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-neutral-200">
         <div
-          className={`h-full rounded-full transition-all ${barColor}`}
+          className="h-full rounded-full bg-black transition-all"
           style={{ width: `${Math.max(0, Math.min(100, value))}%` }}
         />
       </div>
@@ -188,8 +172,8 @@ export function AuditInspectorModal({
       setSelectedReportId(result.report.id);
       pushToast({
         variant: 'success',
-        title: result.fromCache ? 'Audit served from Redis cache' : 'Live domain audit completed',
-        description: `${result.domain} scored ${result.opportunityScore}/100 · ${result.creditCharged} credit used (${result.remainingCredits} left).`,
+        title: result.fromCache ? 'Audit served from Redis cache' : 'Audit completed',
+        description: `${result.domain} · ${result.opportunityScore}/100 · ${result.creditCharged} credit used`,
       });
     } catch (err: unknown) {
       setAuditError(err);
@@ -218,7 +202,7 @@ export function AuditInspectorModal({
       pushToast({
         variant: 'success',
         title: 'Outreach email sent',
-        description: `Delivered audit report to ${receipt.recipientEmail}. Lead status updated to CONTACTED.`,
+        description: `${receipt.recipientEmail} · Status: CONTACTED`,
       });
     } catch (err: unknown) {
       setEmailError(err);
@@ -230,49 +214,43 @@ export function AuditInspectorModal({
       role="dialog"
       aria-modal="true"
       aria-labelledby="audit-inspector-title"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
     >
-      <div className="flex max-h-[92vh] w-full max-w-3xl flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl">
+      <div className="flex max-h-[92vh] w-full max-w-3xl flex-col overflow-hidden rounded-lg border border-neutral-300 bg-white shadow-2xl">
         {/* Header */}
-        <div className="flex items-start justify-between gap-4 border-b border-slate-200 px-6 py-4">
+        <div className="flex items-start justify-between gap-4 border-b border-neutral-200 px-5 py-4">
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
-              <h2 id="audit-inspector-title" className="truncate text-lg font-bold text-slate-900">
+              <h2 id="audit-inspector-title" className="truncate text-base font-semibold text-black">
                 {currentLead.companyName}
               </h2>
               <LeadStatusBadge status={currentLead.status} />
               <ScoreBadge score={currentLead.score} />
             </div>
-            <div className="mt-1 flex flex-wrap items-center gap-3 text-xs text-slate-500">
-              <span className="inline-flex items-center gap-1 font-mono">
-                <Globe className="h-3.5 w-3.5" aria-hidden="true" />
-                {currentLead.domain}
-              </span>
-              <span className="inline-flex items-center gap-1">
-                <Mail className="h-3.5 w-3.5" aria-hidden="true" />
-                {currentLead.contactEmail}
-              </span>
+            <div className="mt-1 flex flex-wrap items-center gap-3 text-xs text-neutral-500">
+              <span className="font-mono">{currentLead.domain}</span>
+              <span>{currentLead.contactEmail}</span>
             </div>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+            className="rounded p-1 text-neutral-500 hover:bg-neutral-100 hover:text-black"
             aria-label="Close audit inspector"
           >
-            <X className="h-5 w-5" />
+            <X className="h-4 w-4" />
           </button>
         </div>
 
         {/* Tabs */}
-        <div className="flex border-b border-slate-200 bg-slate-50 px-6">
+        <div className="flex border-b border-neutral-200 bg-neutral-50 px-5">
           <button
             type="button"
             onClick={() => setActiveTab('audit')}
-            className={`border-b-2 px-4 py-3 text-sm font-semibold transition ${
+            className={`border-b-2 px-4 py-2.5 text-xs font-medium transition ${
               activeTab === 'audit'
-                ? 'border-indigo-600 text-indigo-700'
-                : 'border-transparent text-slate-600 hover:text-slate-900'
+                ? 'border-black text-black'
+                : 'border-transparent text-neutral-500 hover:text-black'
             }`}
           >
             Audit Inspector
@@ -280,10 +258,10 @@ export function AuditInspectorModal({
           <button
             type="button"
             onClick={() => setActiveTab('outreach')}
-            className={`border-b-2 px-4 py-3 text-sm font-semibold transition ${
+            className={`border-b-2 px-4 py-2.5 text-xs font-medium transition ${
               activeTab === 'outreach'
-                ? 'border-indigo-600 text-indigo-700'
-                : 'border-transparent text-slate-600 hover:text-slate-900'
+                ? 'border-black text-black'
+                : 'border-transparent text-neutral-500 hover:text-black'
             }`}
           >
             Email Outreach
@@ -291,29 +269,26 @@ export function AuditInspectorModal({
         </div>
 
         {/* Body */}
-        <div className="flex-1 space-y-5 overflow-y-auto p-6">
+        <div className="flex-1 space-y-4 overflow-y-auto p-5">
           {detailQuery.isError && (
-            <ErrorAlert error={detailQuery.error} title="Failed to load lead audit history" />
+            <ErrorAlert error={detailQuery.error} title="Failed to load audit history" />
           )}
 
           {activeTab === 'audit' ? (
             <>
-              {/* Audit execution controls */}
-              <div className="flex flex-col gap-3 rounded-xl border border-slate-200 bg-slate-50 p-4 sm:flex-row sm:items-center sm:justify-between">
-                <div>
-                  <p className="text-sm font-semibold text-slate-900">
-                    SSL/HTTP + Google PageSpeed Insights v5 Engine
-                  </p>
-                  <p className="text-xs text-slate-600">
-                    24h Redis cache hits consume 0 credits. Live audits consume 1 credit (auto-refunded on 502).
+              {/* Controls */}
+              <div className="flex flex-col gap-3 rounded-md border border-neutral-200 bg-neutral-50 p-4 sm:flex-row sm:items-center sm:justify-between">
+                <div className="space-y-1">
+                  <p className="text-xs font-medium text-neutral-700">
+                    SSL/HTTP + PageSpeed Insights (24h Redis cache: 0 credits on hit)
                   </p>
                   <Can roles={['ADMIN', 'MANAGER']}>
-                    <label className="mt-2 inline-flex cursor-pointer items-center gap-2 text-xs font-medium text-slate-700">
+                    <label className="inline-flex cursor-pointer items-center gap-2 text-xs text-black">
                       <input
                         type="checkbox"
                         checked={forceRefresh}
                         onChange={(e) => setForceRefresh(e.target.checked)}
-                        className="h-3.5 w-3.5 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
+                        className="h-3.5 w-3.5 rounded border-neutral-400 accent-black"
                       />
                       <span>Force Refresh (bypass 24h Redis cache)</span>
                     </label>
@@ -324,19 +299,9 @@ export function AuditInspectorModal({
                   type="button"
                   disabled={runAudit.isPending}
                   onClick={() => void handleRunAudit()}
-                  className="inline-flex shrink-0 items-center justify-center gap-2 rounded-lg bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white shadow-xs transition hover:bg-indigo-700 disabled:opacity-60"
+                  className="shrink-0 rounded-md bg-black px-4 py-2 text-xs font-medium text-white transition hover:bg-neutral-800 disabled:opacity-50"
                 >
-                  {runAudit.isPending ? (
-                    <>
-                      <RefreshCw className="h-4 w-4 animate-spin" aria-hidden="true" />
-                      <span>Running Audit...</span>
-                    </>
-                  ) : (
-                    <>
-                      <Play className="h-4 w-4" aria-hidden="true" />
-                      <span>Run API Audit</span>
-                    </>
-                  )}
+                  {runAudit.isPending ? 'Running Audit...' : 'Run API Audit'}
                 </button>
               </div>
 
@@ -344,22 +309,22 @@ export function AuditInspectorModal({
                 <ErrorAlert error={auditError} title="Audit execution failed" />
               )}
 
-              {/* Live execution credit & cache summary */}
+              {/* Execution summary */}
               {lastExecution && (
                 <div
                   data-testid="audit-execution-banner"
-                  className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-indigo-200 bg-indigo-50 px-4 py-3 text-xs text-indigo-950"
+                  className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-black bg-neutral-50 px-4 py-2.5 text-xs text-black"
                 >
                   <div className="flex flex-wrap items-center gap-2">
                     <CacheOriginBadge
                       fromCache={lastExecution.fromCache}
                       durationMs={lastExecution.durationMs}
                     />
-                    <span className="font-semibold">
-                      Opportunity Score: {lastExecution.opportunityScore}/100
+                    <span className="font-medium tabular-nums">
+                      Score: {lastExecution.opportunityScore}/100
                     </span>
                   </div>
-                  <div className="flex items-center gap-3 font-medium">
+                  <div className="flex items-center gap-3 tabular-nums">
                     <span>
                       Credit charged: <strong>{lastExecution.creditCharged}</strong>
                     </span>
@@ -370,14 +335,14 @@ export function AuditInspectorModal({
                 </div>
               )}
 
-              {/* Active Audit Report details */}
+              {/* Report details */}
               {activeReport ? (
                 <div className="space-y-4">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="flex flex-wrap items-center gap-2">
                       <CacheOriginBadge fromCache={activeReport.fromCache} />
-                      <span className="text-xs text-slate-500">
-                        Executed {new Date(activeReport.executedAt).toLocaleString()}
+                      <span className="text-xs text-neutral-500">
+                        {new Date(activeReport.executedAt).toLocaleString()}
                       </span>
                     </div>
 
@@ -386,7 +351,7 @@ export function AuditInspectorModal({
                         aria-label="Select historical audit report"
                         value={activeReport.id}
                         onChange={(e) => setSelectedReportId(e.target.value)}
-                        className="rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-xs font-medium text-slate-700"
+                        className="rounded-md border border-neutral-300 bg-white px-2.5 py-1 text-xs text-black focus:border-black focus:outline-none"
                       >
                         {reports.map((report, index) => (
                           <option key={report.id} value={report.id}>
@@ -398,11 +363,10 @@ export function AuditInspectorModal({
                     )}
                   </div>
 
-                  {/* Scores & SSL/HTTP grid */}
                   <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-                    <div className="space-y-3 rounded-xl border border-slate-200 p-4">
-                      <h3 className="text-xs font-semibold tracking-wide text-slate-500 uppercase">
-                        Lighthouse Scores
+                    <div className="space-y-3 rounded-md border border-neutral-200 p-4">
+                      <h3 className="text-xs font-semibold text-neutral-500 uppercase">
+                        PageSpeed
                       </h3>
                       <ScoreProgressBar
                         label="Performance"
@@ -413,28 +377,28 @@ export function AuditInspectorModal({
                         parsedPayload.lcp ||
                         parsedPayload.cls ||
                         parsedPayload.tbt) && (
-                        <div className="grid grid-cols-2 gap-2 border-t border-slate-100 pt-3 text-xs">
+                        <div className="grid grid-cols-2 gap-2 border-t border-neutral-200 pt-3 text-xs">
                           <div>
-                            <span className="text-slate-500">FCP:</span>{' '}
-                            <span className="font-mono font-semibold text-slate-800">
+                            <span className="text-neutral-500">FCP</span>{' '}
+                            <span className="font-mono font-medium text-black">
                               {parsedPayload.fcp ?? '—'}
                             </span>
                           </div>
                           <div>
-                            <span className="text-slate-500">LCP:</span>{' '}
-                            <span className="font-mono font-semibold text-slate-800">
+                            <span className="text-neutral-500">LCP</span>{' '}
+                            <span className="font-mono font-medium text-black">
                               {parsedPayload.lcp ?? '—'}
                             </span>
                           </div>
                           <div>
-                            <span className="text-slate-500">CLS:</span>{' '}
-                            <span className="font-mono font-semibold text-slate-800">
+                            <span className="text-neutral-500">CLS</span>{' '}
+                            <span className="font-mono font-medium text-black">
                               {parsedPayload.cls ?? '—'}
                             </span>
                           </div>
                           <div>
-                            <span className="text-slate-500">TBT:</span>{' '}
-                            <span className="font-mono font-semibold text-slate-800">
+                            <span className="text-neutral-500">TBT</span>{' '}
+                            <span className="font-mono font-medium text-black">
                               {parsedPayload.tbt ?? '—'}
                             </span>
                           </div>
@@ -442,81 +406,69 @@ export function AuditInspectorModal({
                       )}
                     </div>
 
-                    <div className="space-y-3 rounded-xl border border-slate-200 p-4">
-                      <h3 className="text-xs font-semibold tracking-wide text-slate-500 uppercase">
-                        SSL &amp; HTTP Health Probe
+                    <div className="space-y-3 rounded-md border border-neutral-200 p-4">
+                      <h3 className="text-xs font-semibold text-neutral-500 uppercase">
+                        SSL &amp; HTTP
                       </h3>
-                      <div className="flex items-center gap-2">
-                        {activeReport.sslValid ? (
-                          <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-700 ring-1 ring-inset ring-emerald-200">
-                            <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
-                            SSL Certificate Valid
-                          </span>
-                        ) : (
-                          <span className="inline-flex items-center gap-1.5 rounded-full bg-rose-50 px-2.5 py-1 text-xs font-semibold text-rose-700 ring-1 ring-inset ring-rose-200">
-                            <ShieldAlert className="h-3.5 w-3.5" aria-hidden="true" />
-                            SSL Invalid / Missing
-                          </span>
-                        )}
+                      <div>
+                        <span
+                          className={`inline-flex items-center rounded border px-2 py-0.5 text-[11px] font-medium uppercase ${
+                            activeReport.sslValid
+                              ? 'border-black bg-black text-white'
+                              : 'border-black bg-white text-black underline'
+                          }`}
+                        >
+                          {activeReport.sslValid ? 'SSL Valid' : 'SSL Invalid'}
+                        </span>
                       </div>
 
                       <dl className="grid grid-cols-2 gap-x-4 gap-y-2 text-xs">
                         <div>
-                          <dt className="text-slate-500">HTTP Status</dt>
-                          <dd className="font-mono font-semibold text-slate-900">
+                          <dt className="text-neutral-500">HTTP Status</dt>
+                          <dd className="font-mono font-medium text-black">
                             {activeReport.httpStatus ?? 'N/A'}
                           </dd>
                         </div>
                         <div>
-                          <dt className="text-slate-500">Response Latency</dt>
-                          <dd className="inline-flex items-center gap-1 font-mono font-semibold text-slate-900">
-                            <Clock className="h-3 w-3 text-slate-400" aria-hidden="true" />
+                          <dt className="text-neutral-500">Latency</dt>
+                          <dd className="font-mono font-medium text-black">
                             {activeReport.responseTimeMs} ms
                           </dd>
                         </div>
                         {parsedPayload.sslProtocol && (
                           <div>
-                            <dt className="text-slate-500">TLS Protocol</dt>
-                            <dd className="font-mono font-medium text-slate-800">
-                              {parsedPayload.sslProtocol}
-                            </dd>
+                            <dt className="text-neutral-500">TLS</dt>
+                            <dd className="font-mono text-black">{parsedPayload.sslProtocol}</dd>
                           </div>
                         )}
                         {parsedPayload.sslDaysRemaining !== null && (
                           <div>
-                            <dt className="text-slate-500">Cert Expiry</dt>
-                            <dd className="font-medium text-slate-800">
-                              {parsedPayload.sslDaysRemaining} days left
-                            </dd>
+                            <dt className="text-neutral-500">Cert Expiry</dt>
+                            <dd className="text-black">{parsedPayload.sslDaysRemaining} days</dd>
                           </div>
                         )}
                       </dl>
 
                       {parsedPayload.sslIssuer && (
-                        <p className="text-xs text-slate-600">
-                          Issuer: <span className="font-medium">{parsedPayload.sslIssuer}</span>
-                        </p>
+                        <p className="text-xs text-neutral-600">Issuer: {parsedPayload.sslIssuer}</p>
                       )}
                       {parsedPayload.sslError && (
-                        <p className="text-xs text-rose-700">SSL Error: {parsedPayload.sslError}</p>
+                        <p className="text-xs text-black">SSL Error: {parsedPayload.sslError}</p>
                       )}
                       {parsedPayload.httpError && (
-                        <p className="text-xs text-rose-700">
-                          HTTP Error: {parsedPayload.httpError}
-                        </p>
+                        <p className="text-xs text-black">HTTP Error: {parsedPayload.httpError}</p>
                       )}
                     </div>
                   </div>
 
-                  {/* Expandable Raw Payload */}
                   {activeReport.rawPayload && (
-                    <div className="rounded-xl border border-slate-200">
+                    <div className="rounded-md border border-neutral-200">
                       <button
                         type="button"
                         onClick={() => setShowRawJson((prev) => !prev)}
-                        className="flex w-full items-center justify-between px-4 py-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                        className="flex w-full items-center justify-between px-4 py-2.5 text-xs font-medium text-black hover:bg-neutral-50"
                       >
-                        <span>Raw Audit Report Payload (JSONB)</span>
+                        <span>Raw JSON Payload</span>
                         {showRawJson ? (
                           <ChevronUp className="h-4 w-4" aria-hidden="true" />
                         ) : (
@@ -524,7 +476,7 @@ export function AuditInspectorModal({
                         )}
                       </button>
                       {showRawJson && (
-                        <pre className="max-h-64 overflow-auto border-t border-slate-200 bg-slate-950 p-4 font-mono text-xs text-slate-100">
+                        <pre className="max-h-64 overflow-auto border-t border-neutral-200 bg-neutral-50 p-4 font-mono text-xs text-black">
                           {JSON.stringify(activeReport.rawPayload, null, 2)}
                         </pre>
                       )}
@@ -532,51 +484,44 @@ export function AuditInspectorModal({
                   )}
                 </div>
               ) : (
-                <div className="rounded-xl border border-dashed border-slate-300 p-8 text-center">
-                  <p className="text-sm font-semibold text-slate-700">
-                    No audit report recorded yet for {currentLead.domain}
-                  </p>
-                  <p className="mt-1 text-xs text-slate-500">
-                    Click &ldquo;Run API Audit&rdquo; above to execute an SSL/HTTP probe and Google
-                    PageSpeed Insights scan.
+                <div className="rounded-md border border-dashed border-neutral-300 p-8 text-center">
+                  <p className="text-sm text-neutral-600">
+                    No audit report recorded for {currentLead.domain}.
                   </p>
                 </div>
               )}
             </>
           ) : (
-            /* Outreach Email Tab */
+            /* Outreach tab */
             <div className="space-y-4">
               {!activeReport ? (
-                <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
-                  Run a domain audit first before dispatching a branded HTML outreach email.
+                <div className="rounded-md border border-neutral-300 bg-neutral-50 p-4 text-xs text-black">
+                  Run an audit before sending an outreach email.{' '}
                   <button
                     type="button"
                     onClick={() => setActiveTab('audit')}
-                    className="ml-2 font-semibold underline"
+                    className="font-medium underline underline-offset-2"
                   >
-                    Switch to Audit Inspector
+                    Open Audit Inspector
                   </button>
                 </div>
               ) : (
-                <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 text-xs text-slate-700">
-                  <p className="font-semibold text-slate-900">Audit Snapshot Included in Email</p>
-                  <div className="mt-2 flex flex-wrap gap-4">
-                    <span>
-                      Performance: <strong>{activeReport.performanceScore}/100</strong>
-                    </span>
-                    <span>
-                      SEO: <strong>{activeReport.seoScore}/100</strong>
-                    </span>
-                    <span>
-                      SSL: <strong>{activeReport.sslValid ? 'Valid' : 'Invalid'}</strong>
-                    </span>
-                    <span>
-                      Latency: <strong>{activeReport.responseTimeMs} ms</strong>
-                    </span>
-                    <span>
-                      Opportunity: <strong>{currentLead.score}/100</strong>
-                    </span>
-                  </div>
+                <div className="flex flex-wrap gap-4 rounded-md border border-neutral-200 bg-neutral-50 px-4 py-3 text-xs text-neutral-700 tabular-nums">
+                  <span>
+                    Perf <strong className="text-black">{activeReport.performanceScore}/100</strong>
+                  </span>
+                  <span>
+                    SEO <strong className="text-black">{activeReport.seoScore}/100</strong>
+                  </span>
+                  <span>
+                    SSL <strong className="text-black">{activeReport.sslValid ? 'Valid' : 'Invalid'}</strong>
+                  </span>
+                  <span>
+                    Latency <strong className="text-black">{activeReport.responseTimeMs} ms</strong>
+                  </span>
+                  <span>
+                    Score <strong className="text-black">{currentLead.score}/100</strong>
+                  </span>
                 </div>
               )}
 
@@ -587,32 +532,23 @@ export function AuditInspectorModal({
               {emailReceipt && (
                 <div
                   role="status"
-                  className="rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-900"
+                  className="space-y-1 rounded-md border border-black bg-neutral-50 p-4 text-xs text-black"
                 >
-                  <div className="flex items-start gap-2.5">
-                    <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-emerald-600" />
-                    <div className="space-y-1">
-                      <p className="font-semibold">Branded HTML audit email delivered</p>
-                      <p className="text-xs">
-                        To: <strong>{emailReceipt.recipientEmail}</strong> · Subject:{' '}
-                        {emailReceipt.subject}
-                      </p>
-                      <p className="font-mono text-xs text-emerald-800">
-                        Message ID: {emailReceipt.messageId}
-                      </p>
-                      {emailReceipt.previewUrl && (
-                        <a
-                          href={emailReceipt.previewUrl}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-800 underline"
-                        >
-                          <span>Open SMTP Preview URL</span>
-                          <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
-                        </a>
-                      )}
-                    </div>
-                  </div>
+                  <p className="font-semibold">Branded HTML audit email delivered</p>
+                  <p>
+                    To: <strong>{emailReceipt.recipientEmail}</strong> · {emailReceipt.subject}
+                  </p>
+                  <p className="font-mono text-neutral-600">Message ID: {emailReceipt.messageId}</p>
+                  {emailReceipt.previewUrl && (
+                    <a
+                      href={emailReceipt.previewUrl}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-block font-medium text-black underline underline-offset-2"
+                    >
+                      Open SMTP Preview URL
+                    </a>
+                  )}
                 </div>
               )}
 
@@ -620,7 +556,7 @@ export function AuditInspectorModal({
                 <div>
                   <label
                     htmlFor="outreach-recipient"
-                    className="block text-sm font-medium text-slate-700"
+                    className="block text-xs font-medium text-neutral-700"
                   >
                     Recipient email
                   </label>
@@ -630,16 +566,16 @@ export function AuditInspectorModal({
                     required
                     value={recipientEmail}
                     onChange={(e) => setRecipientEmail(e.target.value)}
-                    className="mt-1.5 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 focus:outline-none"
+                    className="mt-1.5 w-full rounded-md border border-neutral-300 bg-white px-3 py-2 text-sm text-black focus:border-black focus:ring-1 focus:ring-black focus:outline-none"
                   />
                 </div>
 
                 <div>
                   <label
                     htmlFor="outreach-message"
-                    className="block text-sm font-medium text-slate-700"
+                    className="block text-xs font-medium text-neutral-700"
                   >
-                    Custom intro note <span className="text-slate-400">(optional, max 500 chars)</span>
+                    Custom note <span className="text-neutral-400">(optional, max 500 chars)</span>
                   </label>
                   <textarea
                     id="outreach-message"
@@ -647,19 +583,18 @@ export function AuditInspectorModal({
                     maxLength={500}
                     value={customMessage}
                     onChange={(e) => setCustomMessage(e.target.value)}
-                    placeholder="Hi team — we ran a quick technical review of your website and found actionable performance and SEO gains..."
-                    className="mt-1.5 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 focus:outline-none"
+                    placeholder="Optional note included in the audit email..."
+                    className="mt-1.5 w-full rounded-md border border-neutral-300 bg-white px-3 py-2 text-sm text-black focus:border-black focus:ring-1 focus:ring-black focus:outline-none"
                   />
                 </div>
 
-                <div className="flex items-center justify-end">
+                <div className="flex justify-end">
                   <button
                     type="submit"
                     disabled={sendEmail.isPending || !activeReport}
-                    className="inline-flex items-center gap-2 rounded-lg bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white shadow-xs transition hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-50"
+                    className="rounded-md bg-black px-4 py-2 text-xs font-medium text-white transition hover:bg-neutral-800 disabled:cursor-not-allowed disabled:opacity-40"
                   >
-                    <Send className="h-4 w-4" aria-hidden="true" />
-                    <span>{sendEmail.isPending ? 'Sending Email...' : 'Send Outreach Email'}</span>
+                    {sendEmail.isPending ? 'Sending...' : 'Send Outreach Email'}
                   </button>
                 </div>
               </form>
@@ -670,4 +605,3 @@ export function AuditInspectorModal({
     </div>
   );
 }
-

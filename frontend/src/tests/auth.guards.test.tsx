@@ -29,7 +29,8 @@ describe('Authentication, Protected Routes & Role-Based Route Guards', () => {
       skipBootstrap: true,
     });
 
-    expect(mounted.container.textContent).toContain('Sign in to your workspace');
+    expect(mounted.container.querySelector('h1')?.textContent).toBe('Sign in');
+    expect(mounted.container.querySelector('#login-email')).not.toBeNull();
     await mounted.unmount();
   });
 
@@ -43,7 +44,7 @@ describe('Authentication, Protected Routes & Role-Based Route Guards', () => {
       skipBootstrap: false,
     });
 
-    expect(mounted.container.textContent).toContain('Restoring your workspace session...');
+    expect(mounted.container.textContent).toContain('Loading workspace...');
     await mounted.unmount();
   });
 
@@ -57,8 +58,13 @@ describe('Authentication, Protected Routes & Role-Based Route Guards', () => {
 
     expect(mounted.container.textContent).toContain('Access Restricted');
     expect(mounted.container.textContent).toContain('AGENT');
-    // AGENT navigation must not expose Billing or Team links
-    expect(mounted.container.textContent).not.toContain('Billing & Credits');
+    // AGENT navigation must not expose Billing, Team, or Swagger links
+    const navText = mounted.container.querySelector('nav')?.textContent ?? '';
+    expect(navText).toContain('Dashboard');
+    expect(navText).toContain('Leads & Audits');
+    expect(navText).not.toContain('Billing');
+    expect(navText).not.toContain('Team');
+    expect(mounted.container.textContent).not.toContain('Swagger');
     await mounted.unmount();
   });
 
@@ -166,9 +172,43 @@ describe('Authentication, Protected Routes & Role-Based Route Guards', () => {
     await flushAsyncUi();
 
     expect(logoutSpy).toHaveBeenCalledTimes(1);
-    expect(mounted.container.textContent).toContain('Sign in to your workspace');
+    expect(mounted.container.querySelector('h1')?.textContent).toBe('Sign in');
+    expect(mounted.container.querySelector('#login-email')).not.toBeNull();
 
     await mounted.unmount();
+  });
+
+  it('enforces ADMIN vs MANAGER visibility on /team and keeps navigation clean', async () => {
+    vi.spyOn(authApi, 'listUsers').mockResolvedValue([
+      makeMockUser('ADMIN'),
+      makeMockUser('MANAGER'),
+      makeMockUser('AGENT'),
+    ]);
+
+    const managerTeam = await renderWithProviders(<AppRoutes />, {
+      initialEntries: ['/team'],
+      user: makeMockUser('MANAGER'),
+      workspace: MOCK_WORKSPACE,
+      skipBootstrap: true,
+    });
+    await flushAsyncUi();
+
+    expect(managerTeam.container.textContent).toContain('Demo ADMIN');
+    expect(managerTeam.container.textContent).not.toContain('Add Member');
+    expect(managerTeam.container.textContent).not.toContain('Swagger');
+    await managerTeam.unmount();
+
+    const adminTeam = await renderWithProviders(<AppRoutes />, {
+      initialEntries: ['/team'],
+      user: makeMockUser('ADMIN'),
+      workspace: MOCK_WORKSPACE,
+      skipBootstrap: true,
+    });
+    await flushAsyncUi();
+
+    expect(adminTeam.container.textContent).toContain('Demo ADMIN');
+    expect(adminTeam.container.textContent).toContain('Add Member');
+    await adminTeam.unmount();
   });
 });
 
