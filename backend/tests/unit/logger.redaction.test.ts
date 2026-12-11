@@ -1,6 +1,9 @@
 import { PassThrough } from 'node:stream';
+import express from 'express';
+import request from 'supertest';
 import { describe, expect, it } from 'vitest';
-import { createLogger } from '../../src/utils/logger';
+import { requestIdMiddleware } from '../../src/middlewares/requestId.middleware';
+import { createHttpLoggerMiddleware, createLogger } from '../../src/utils/logger';
 
 describe('Structured Pino logger with secret redaction', () => {
   it('redacts passwords, tokens, authorization headers, and cookies in JSON logs', () => {
@@ -70,6 +73,39 @@ describe('Structured Pino logger with secret redaction', () => {
     expect(parsed.res.headers['set-cookie']).toBe('[REDACTED]');
     expect(parsed.nested.token).toBe('[REDACTED]');
     expect(parsed.nested.smtpPass).toBe('[REDACTED]');
+  });
+
+  it('logs live Express HTTP requests/responses with requestId and redacts auth/cookie/set-cookie headers', async () => {
+    const outputChunks: string[] = [];
+    const stream = new PassThrough();
+    stream.on('data', (chunk: Buffer) => {
+      outputChunks.push(chunk.toString('utf8'));
+    });
+
+    const infoLogger = createLogger({ level: 'info', destination: stream });
+    const app = express();
+    app.use(requestIdMiddleware);
+    app.use(createHttpLoggerMiddleware(infoLogger));
+    app.get('/ping', (_req, res) => {
+      res.setHeader('Set-Cookie', 'lp_refresh_token=live-cookie-secret; HttpOnly; SameSite=Strict');
+      res.status(200).json({ ok: true });
+    });
+
+    const res = await request(app)
+      .get('/ping')
+      .set('X-Request-Id', 'req-http-live-9876')
+      .set('Authorization', 'Bearer live-bearer-secret')
+      .set('Cookie', 'lp_refresh_token=incoming-cookie-secret');
+
+    expect(res.status).toBe(200);
+    expect(res.headers['x-request-id']).toBe('req-http-live-9876');
+
+    const rawOutput = outputChunks.join('');
+    expect(rawOutput).toContain('req-http-live-9876');
+    expect(rawOutput).not.toContain('live-bearer-secret');
+    expect(rawOutput).not.toContain('incoming-cookie-secret');
+    expect(rawOutput).not.toContain('live-cookie-secret');
+    expect(rawOutput).toContain('[REDACTED]');
   });
 });
 

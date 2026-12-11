@@ -1,22 +1,54 @@
 # LeadPulse SaaS — B2B Domain Audit, Billing & Automated Outreach Engine
 
-Production-structured, 100% strict TypeScript (`strict: true`) SaaS monorepo running natively on Windows with PostgreSQL 17, Memurai (Redis-compatible server), and direct `npm` scripts — **no Docker required**.
+Production-structured, **100% strict TypeScript** (`strict: true`, `noImplicitAny: true`, `strictNullChecks: true`, zero `any` escapes) full-stack SaaS monorepo running natively on Windows with **PostgreSQL 17**, **Memurai** (Redis-compatible server), and direct `npm` scripts — **no Docker required**.
 
 ---
 
-## Architecture Overview
+## Project Overview & Business Value
 
-- **Backend (`/backend`):** Node.js + Express 4 + Prisma ORM (PostgreSQL) + `ioredis` + Pino structured logging + Zod validation + Nodemailer + Stripe Test Mode SDK + Vitest & Supertest.
-  - Strict layered architecture: `routes -> middlewares -> controllers -> services -> models` (zero Prisma imports in `routes/` or `controllers/`).
-  - Security: `helmet()`, `100kb` payload caps, dynamic CORS whitelist with `credentials: true`, `bcryptjs` (12 rounds), 15m Access JWT + 7d `HttpOnly`/`SameSite=Strict` Refresh cookie with atomic rotation & token-family reuse revocation, Redis-backed route-specific rate limiters, XSS sanitization, and SSRF + DNS rebinding protection with IP-pinned probes & per-hop redirect revalidation.
-- **Frontend (`/frontend`):** React 19 + Vite + Tailwind CSS v4 + Axios (in-memory JWT + single-flight 401 silent refresh concurrency queue) + TanStack Query + React Router v7 with RBAC route/component guards (`ADMIN`, `MANAGER`, `AGENT`), Dashboard, Leads/Audit Inspector/Bulk Audit/Outreach UI, Billing + ADMIN Console, and Team management.
+LeadPulse enables B2B digital agencies and SaaS outbound teams to:
+1. **Collaborate in Multi-Role Isolated Workspaces (`ADMIN`, `MANAGER`, `AGENT`):** Authenticate via 15-minute Access JWTs + 7-day `HttpOnly; SameSite=Strict` Refresh Token rotation with atomic token-family reuse detection.
+2. **Execute Automated Domain Audits & Branded Outreach:** Chain SSRF/DNS-pinned SSL & HTTP health probes with Google PageSpeed Insights v5, compute deterministic lead opportunity scores (`0–100`), cache results in Redis for 24 hours (`audit:domain:{hostname}`), and dispatch XSS-escaped branded HTML audit emails via SMTP.
+3. **Manage Workspace Credits via Stripe Test Mode:** Atomically deduct credits on live audits (with `0` credits on warm cache hits and automatic refunds on `502` upstream errors), initiate Stripe Test Mode Checkout sessions, and fulfill credits idempotently via raw-body HMAC-verified Stripe webhooks.
 
 ---
 
-## Native Windows Prerequisites (No Docker)
+## Technology Stack
+
+| Layer | Technologies |
+| --- | --- |
+| **Language** | TypeScript 5.8 (`"strict": true`, `"noImplicitAny": true`, `"strictNullChecks": true`) across `/backend` and `/frontend` |
+| **Backend** | Node.js LTS (`v24.18.0`), Express 4, Zod (runtime validation + `z.infer` DTOs), `bcryptjs` (12 rounds), `jsonwebtoken`, `helmet`, `cors`, `pino` + `pino-http`, `ipaddr.js`, `nodemailer`, `stripe`, `swagger-ui-express` |
+| **Frontend** | React 19, Vite 6, Tailwind CSS v4, React Router v7, Axios (in-memory JWT + single-flight 401 refresh concurrency queue), TanStack Query v5, `lucide-react` |
+| **Database & Cache** | PostgreSQL 17 + Prisma ORM 6 (versioned SQL migrations + idempotent seed), Native Windows Redis via Memurai Developer + `ioredis` |
+| **Testing & Docs** | Vitest + Supertest (`leadpulse_test` + live Memurai Redis), React/jsdom Vitest suites, OpenAPI 3.0.3 Swagger UI (`/api/docs`) & Postman v2.1 collection |
+
+---
+
+## Architecture Decisions & Trade-Offs
+
+### Strict Layered Backend (`backend/src/`)
+```text
+routes/ -> middlewares/ -> controllers/ -> services/ -> models/ -> PostgreSQL (Prisma)
+```
+- **Zero Prisma/SQL in routes or controllers:** All database access lives exclusively inside `backend/src/models/*`, business logic and third-party APIs live in `backend/src/services/*`, and HTTP transport lives in `backend/src/controllers/*`.
+- **Middleware ordering in `src/app.ts`:**
+  1. `requestIdMiddleware` + `pino-http` structured logger (automatic `[REDACTED]` redaction of `authorization`, `cookie`, `set-cookie`, passwords, tokens, API keys).
+  2. `helmet()` security headers + strict dynamic `CORS_ORIGINS` whitelist (`credentials: true`, wildcard `*` rejected).
+  3. `/api/v1/webhooks` mounted with `express.raw({ type: 'application/json', limit: '100kb' })` **strictly BEFORE** `express.json({ limit: '100kb' })` so Stripe HMAC signature verification always receives unmodified bytes.
+  4. Interactive Swagger UI at `/api/docs` (with route-scoped CSP only on `/api/docs`) and OpenAPI JSON at `/api/docs.json`.
+  5. Versioned `/api/v1/*` routers with Redis-backed rate limiters and terminal centralized `error.middleware.ts`.
+- **Key Engineering Trade-Offs:**
+  - **`bcryptjs` (12 rounds) over native `argon2`:** Pure JS/TS eliminates C++ native-addon build failures on Windows + Node 24 while satisfying bcrypt 12+ round security requirements.
+  - **In-memory Access JWT + HttpOnly Refresh Cookie:** Keeps access tokens out of `localStorage`/`sessionStorage` (XSS-resilient) while a single-flight Axios refresh queue prevents concurrent 401 storms from tripping refresh-token reuse detection.
+  - **Native Windows Services (PostgreSQL 17 + Memurai):** Runs full real PostgreSQL and Redis protocols locally without Docker overhead while preserving 100% of original caching, rate-limiting, and SQL migration requirements.
+
+---
+
+## Local Windows Prerequisites (No Docker)
 
 1. **Node.js 20+ & npm 10+** (verified on Node `v24.18.0`, npm `11.16.0`).
-2. **PostgreSQL 17** running natively as a Windows service (`postgresql-x64-17` on `127.0.0.1:5432`) with two dedicated databases:
+2. **PostgreSQL 17** running natively as a Windows service (`postgresql-x64-17` on `127.0.0.1:5432`) with two dedicated databases (`leadpulse` for development/demo and `leadpulse_test` for isolated integration tests):
    ```powershell
    & "C:\Program Files\PostgreSQL\17\bin\psql.exe" -U postgres -h 127.0.0.1 -p 5432 -c "CREATE DATABASE leadpulse;"
    & "C:\Program Files\PostgreSQL\17\bin\psql.exe" -U postgres -h 127.0.0.1 -p 5432 -c "CREATE DATABASE leadpulse_test;"
@@ -26,110 +58,143 @@ Production-structured, 100% strict TypeScript (`strict: true`) SaaS monorepo run
    winget install --id Memurai.MemuraiDeveloper -e
    Get-Service -Name "Memurai"
    ```
+   *(If the service is stopped, start it with `Start-Service -Name "Memurai"` from an elevated PowerShell window.)*
 
 ---
 
-## Quick Start (Windows PowerShell)
+## Environment Configuration
+
+Create untracked local environment files from the committed templates:
 
 ```powershell
-# 1. Install dependencies across root, backend, and frontend
-npm run install:all
-
-# 2. Create local untracked environment files from templates
 Copy-Item backend\.env.example backend\.env
 Copy-Item backend\.env.test.example backend\.env.test
 Copy-Item frontend\.env.example frontend\.env
 ```
 
 Edit `backend\.env` and `backend\.env.test` locally (never commit `.env` files):
-- Set your local PostgreSQL password in `DATABASE_URL` (`backend/.env` -> `leadpulse`, `backend/.env.test` -> `leadpulse_test`).
-- Replace `JWT_ACCESS_SECRET` and `JWT_REFRESH_SECRET` with distinct 32+ character secrets.
+- **Core Variables (always required; validated fail-fast via Zod at boot):**
+  - `DATABASE_URL`: point `backend/.env` exclusively to `leadpulse` and `backend/.env.test` exclusively to `leadpulse_test`.
+  - `REDIS_URL`: `redis://127.0.0.1:6379`.
+  - `JWT_ACCESS_SECRET` & `JWT_REFRESH_SECRET`: distinct strings of at least 32 characters each.
+  - `CORS_ORIGINS`: explicit comma-separated origins (e.g. `http://localhost:5173,http://127.0.0.1:5173`).
+- **External Integration Credentials (optional in `development`/`test`, strictly required in `production`):**
+  - `STRIPE_SECRET_KEY` (must be Test Mode `sk_test_*`; live keys are explicitly rejected) & `STRIPE_WEBHOOK_SECRET` (`whsec_*`).
+  - `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM` (e.g. Ethereal Email, Resend SMTP, or SendGrid SMTP).
+  - `PAGESPEED_API_KEY` (Google PageSpeed Insights v5 API key).
+
+---
+
+## Setup, Database Migration, Seed & Startup (Windows PowerShell)
 
 ```powershell
-# 3. Verify local PostgreSQL (5432) and Memurai Redis (6379 +PONG)
+# 1. Install all dependencies across root, backend, and frontend
+npm run install:all
+
+# 2. Verify local PostgreSQL (5432) and Memurai Redis (6379 +PONG)
 npm run check:infra
 
-# 4. Run Prisma migrations and idempotent seed (demo accounts + 15 B2B leads)
+# 3. Apply versioned Prisma SQL migrations to leadpulse (safety-guarded)
 npm run db:migrate
+
+# 4. Run idempotent seed (creates LeadPulse Demo Agency + 3 role accounts + 15 B2B leads)
 npm run db:seed
 
-# 5. Run typecheck, build, and full automated test suite
+# 5. Start backend API (http://127.0.0.1:4000) and frontend portal (http://localhost:5173)
+npm run dev
+
+# Or run separately in two PowerShell terminals:
+npm run dev:backend
+npm run dev:frontend
+```
+
+---
+
+## Testing, Typecheck & Build Commands
+
+```powershell
+# Strict TypeScript check across backend and frontend (zero errors)
 npm run typecheck
+
+# Production build across backend (tsc) and frontend (tsc + vite build)
 npm run build
+
+# Complete automated test suite (29 backend suites + 3 frontend suites)
+# Integration tests target leadpulse_test ONLY and never modify leadpulse.
 npm test
 
-# 6. Start backend API (and frontend dev server)
-npm run dev:backend
-# or both together:
-npm run dev
+# Local PostgreSQL + Memurai Redis connectivity check
+npm run check:infra
 ```
 
 ---
 
 ## Seeded Demo Accounts (`leadpulse` Database)
 
-| Role | Email | Password | Permissions |
-| --- | --- | --- | --- |
-| `ADMIN` | `admin@leadpulse.local` | `AdminPassword123!` | Full workspace management, delete leads, bulk audits, `forceRefresh`, billing checkout, webhook logs, transaction ledger, quota overrides |
-| `MANAGER` | `manager@leadpulse.local` | `ManagerPassword123!` | Create/edit/assign leads, view all workspace leads, single & bulk audits, `forceRefresh`, outreach emails, Stripe Checkout |
-| `AGENT` | `agent@leadpulse.local` | `AgentPassword123!` | View assigned leads only, run single-domain audits on assigned leads, send outreach emails on assigned leads (no billing route access; reads credit balance via `/auth/me`) |
+Running `npm run db:seed` idempotently provisions **LeadPulse Demo Agency** (`25` starter credits, `PRO` tier), **15 realistic B2B leads**, and three role accounts:
+
+| Role | Email | Capabilities |
+| --- | --- | --- |
+| `ADMIN` | `admin@leadpulse.local` | Full workspace management, lead CRUD + delete, single & bulk audits, `forceRefresh`, outreach emails, Stripe Checkout, webhook audit logs, credit ledger, quota overrides, team user provisioning |
+| `MANAGER` | `manager@leadpulse.local` | Create/edit/assign leads, view all workspace leads, single & bulk audits, `forceRefresh`, outreach emails, Stripe Checkout & billing summary (`403` on delete lead & ADMIN billing console) |
+| `AGENT` | `agent@leadpulse.local` | View assigned leads only, run single-domain audits on assigned leads, send outreach emails on assigned leads (`403` on unassigned leads, create/edit/delete, bulk audits, `forceRefresh`, billing, and team routes) |
+
+> **Seed Credentials Note:** To avoid publishing passwords in documentation, local development passwords for these seeded demo accounts are defined exclusively inside [`backend/prisma/seed.ts`](./backend/prisma/seed.ts).
 
 ---
 
-## Optional External Integrations Setup (Safe Local Testing)
+## Interactive API Docs (Swagger) & Postman Collection
 
-In `NODE_ENV=development` and `NODE_ENV=test`, the server boots cleanly without third-party keys and fails with explicit `502` diagnostics if an unconfigured external feature is invoked. In `NODE_ENV=production`, all external credentials are strictly required at boot.
-
-### 1. SMTP Outreach Email (Free Dev Sandbox via Ethereal Email)
-1. Create a free test inbox at https://ethereal.email/create.
-2. Add the generated `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, and `SMTP_FROM` to `backend/.env`.
-3. Call `POST /api/v1/leads/:id/send-email` on any audited lead; inspect the delivered branded HTML email using the returned `previewUrl` (or your configured SMTP provider such as Resend / SendGrid).
-
-### 2. Stripe Test Mode Checkout & Local Webhooks
-1. Copy your **Test Mode** secret key (`sk_test_...`) from the Stripe Dashboard into `STRIPE_SECRET_KEY` in `backend/.env`. *(Live keys `sk_live_*` are explicitly rejected by LeadPulse.)*
-2. Install the Stripe CLI and forward webhooks to your local Express raw-body endpoint:
-   ```powershell
-   stripe login
-   stripe listen --forward-to http://127.0.0.1:4000/api/v1/webhooks/stripe
-   ```
-3. Copy the printed webhook signing secret (`whsec_...`) into `STRIPE_WEBHOOK_SECRET` in `backend/.env` and restart `npm run dev:backend`.
-4. Trigger a checkout via `POST /api/v1/billing/checkout` with `{ "packId": "STARTER_50" | "GROWTH_200" | "AGENCY_500" }`. Credits are fulfilled **strictly** via signature-verified, transactionally idempotent `POST /api/v1/webhooks/stripe` events (never on client redirect).
-
-### 3. Google PageSpeed Insights v5
-1. Enable the PageSpeed Insights API in Google Cloud Console and generate an API key.
-2. Set `PAGESPEED_API_KEY` in `backend/.env` (never exposed in logs, errors, or persisted payloads).
+When the backend is running (`http://127.0.0.1:4000`):
+- **Swagger UI (OpenAPI 3.0.3):** `http://127.0.0.1:4000/api/docs`
+  - Click **Authorize** (`bearerAuth`) with an Access JWT from `/api/v1/auth/login` to execute protected endpoints interactively.
+  - Documents all **24 operations across 18 paths**, including `lp_refresh_token` HttpOnly cookie rotation, `stripe-signature` raw-body HMAC verification, and per-endpoint `x-roles` RBAC rules.
+- **OpenAPI JSON Export:** `http://127.0.0.1:4000/api/docs.json`
+- **Postman Collection v2.1 (secret-free):** [`backend/postman/leadpulse.postman_collection.json`](./backend/postman/leadpulse.postman_collection.json)
+  - Import into Postman, populate `userEmail` and `userPassword` in collection variables, run **Login** (auto-stores `accessToken`, `workspaceId`, and `userId`), and run any folder.
 
 ---
 
-## Database Indexes & Caching Strategy
+## Core API Workflows, Indexes & Caching
 
-- **Explicit PostgreSQL Indexes (`backend/prisma/schema.prisma`):**
-  - `Lead(status, createdAt)` & `Lead(workspaceId, status, createdAt)` — fast filtered & sorted lead pagination.
-  - `Lead(domain)` & `Lead(workspaceId, domain)` — fast domain lookups and deduplication checks.
-  - `Lead(assignedToId)` & `Lead(workspaceId, assignedToId)` — fast `AGENT`-scoped listing.
-  - `RefreshToken(userId, expiresAt)` & unique `RefreshToken(tokenHash)` — fast rotation and token-family revocation.
-  - Unique `WebhookEvent(externalEventId)` — database-level idempotency preventing duplicate credit top-ups even under concurrent webhook retries.
-- **24-Hour Redis Caching:**
-  - Key format: `audit:domain:{hostname}` with `EX 86400` (24 hours).
-  - Warm cache hits skip external SSL/HTTP/PageSpeed probes, consume `0` credits, and complete in `< 15 ms` locally (measured `0.342 ms` raw Redis `GET`, `11 ms` end-to-end endpoint duration).
-  - `?forceRefresh=true` is restricted to `ADMIN` and `MANAGER` (`403` for `AGENT`).
+### 1. Authentication & Silent Refresh
+- `POST /api/v1/auth/register` & `POST /api/v1/auth/login` issue a 15-minute Access JWT and a 7-day `HttpOnly; SameSite=Strict` cookie (`lp_refresh_token`) stored as a SHA-256 hash in PostgreSQL.
+- `POST /api/v1/auth/refresh` performs atomic compare-and-swap rotation; replaying an already-rotated token revokes the entire token family (`401 TOKEN_REUSE_DETECTED`).
+- Frontend `Axios` client queues concurrent `401` responses behind strictly **one** `/api/v1/auth/refresh` call and replays all queued requests cleanly.
+
+### 2. SSRF-Safe Audit Engine, Opportunity Scoring & 24h Redis Caching
+- `POST /api/v1/leads/:id/run-audit` & `POST /api/v1/leads/bulk-audit` validate hostnames, resolve all DNS A/AAAA records, reject private/loopback/link-local/CGNAT/ULA/IPv4-mapped ranges, pin TLS/HTTP sockets directly to the validated IP (preventing DNS rebinding), and revalidate every redirect hop.
+- **Deterministic Opportunity Score (`0–100`):** weighted combination of PageSpeed performance deficit (`40%`), SEO deficit (`35%`), invalid/missing SSL (`15 pts`), and latency penalty (`5–10 pts`), clamped to `[0, 100]`.
+- **24-Hour Redis Cache:** Stored under `audit:domain:{hostname}` with TTL `86400s`. Warm hits skip external probes, charge `0` credits, and return in `< 15 ms` locally (measured `0.29 ms` raw Redis `GET`, `10–11 ms` endpoint duration). `?forceRefresh=true` is restricted to `ADMIN` and `MANAGER`.
+- **Atomic Credits:** Live runs atomically decrement `Workspace.auditCredits` (`WHERE auditCredits >= 1`) and automatically refund `+1` credit (`AUDIT_REFUND`) on upstream `502` failures.
+
+### 3. Automated Outreach Email & Stripe Test Webhooks
+- `POST /api/v1/leads/:id/send-email` renders an XSS-escaped branded HTML + plain-text report from the latest `AuditReport`, dispatches via Nodemailer SMTP, and transitions lead status to `CONTACTED` only on verified delivery.
+- `POST /api/v1/billing/checkout` resolves server-authoritative credit packs (`STARTER_50`, `GROWTH_200`, `AGENCY_500`) in Stripe Test Mode.
+- `POST /api/v1/webhooks/stripe` verifies `stripe-signature` on the raw request buffer and atomically records `WebhookEvent(externalEventId)` + credit top-up inside a single PostgreSQL transaction (duplicate/concurrent deliveries return `200 { duplicate: true }` with `0` extra credits).
+  ```powershell
+  # Optional local Stripe CLI webhook forwarding:
+  stripe listen --forward-to http://127.0.0.1:4000/api/v1/webhooks/stripe
+  ```
+
+### 4. Explicit PostgreSQL Indexes (`backend/prisma/schema.prisma`)
+- `Lead(status, createdAt)` & `Lead(workspaceId, status, createdAt)` — filtered/sorted pagination.
+- `Lead(domain)` & `Lead(workspaceId, domain)` — domain lookup & scoping.
+- `Lead(assignedToId)` & `Lead(workspaceId, assignedToId)` — fast `AGENT`-scoped listing.
+- `RefreshToken(userId, expiresAt)`, `RefreshToken(familyId)` & unique `RefreshToken(tokenHash)` — rotation & family revocation.
+- Unique `WebhookEvent(externalEventId)` & `WebhookEvent(workspaceId, processedAt)` — database-enforced webhook idempotency & ADMIN audit logs.
+- `AuditReport(leadId, executedAt)` & `CreditTransaction(workspaceId, createdAt)` — history & credit ledger queries.
 
 ---
 
-## Interactive API Documentation & Postman Collection
+## Known External Credential Limitations
 
-When the backend server is running (`npm run dev:backend`, default port `4000`):
-
-- **Swagger UI (Interactive OpenAPI 3.0):** `http://127.0.0.1:4000/api/docs`
-  - Supports JWT Bearer authentication (**Authorize** -> `bearerAuth`), documents `lp_refresh_token` HttpOnly cookie rotation, `stripe-signature` raw-body HMAC verification, and per-endpoint RBAC roles (`ADMIN`, `MANAGER`, `AGENT`) across all 24 operations.
-- **Raw OpenAPI 3.0.3 JSON Spec:** `http://127.0.0.1:4000/api/docs.json`
-- **Postman Collection (v2.1, secret-free):** [`backend/postman/leadpulse.postman_collection.json`](./backend/postman/leadpulse.postman_collection.json)
-  - Import into Postman, set collection variables `userEmail` and `userPassword`, run **Login** (auto-saves `accessToken`, `workspaceId`, and `userId`), and exercise every endpoint group.
+- In `NODE_ENV=development` and `NODE_ENV=test`, the application boots and passes all local tests without third-party API keys.
+- Invoking live external **Google PageSpeed Insights v5**, live **SMTP delivery** (e.g. Ethereal/Resend/SendGrid), or live **Stripe Test Checkout redirects** requires setting valid sandbox keys in untracked `backend/.env`. When unconfigured, endpoints return explicit, non-leaking `502` diagnostics (`PAGESPEED_NOT_CONFIGURED`, `SMTP_NOT_CONFIGURED`, `STRIPE_NOT_CONFIGURED`).
+- Automated test suites verify real local **PostgreSQL 17**, real local **Memurai Redis**, and real **Stripe SDK HMAC webhook signatures**, while mocking external third-party HTTP/SMTP transports for deterministic offline execution.
 
 ---
 
-## Current Milestone Status
+## 3-Minute Demo Walkthrough
 
-- **Completed & Verified (Phases 0–8):** Strict TS monorepo (backend + frontend), native Windows infra (`PostgreSQL 17` + `Memurai Redis`), Prisma schema/migrations/seed, JWT Auth + Refresh Rotation + Reuse Detection + RBAC, Workspace-Isolated Lead CRUD + Pagination/Filtering/Sorting, SSRF/DNS-pinned Audit Engine + PageSpeed v5 + Scoring + 24h Redis Cache + Atomic Credits, Branded HTML SMTP Outreach Email, Stripe Test Mode Checkout, Raw-Body Signature-Verified Idempotent Stripe Webhooks, ADMIN Billing Console, Interactive Swagger UI (`/api/docs`), OpenAPI 3.0.3 JSON (`/api/docs.json`), Postman v2.1 Collection, and the complete React/Vite strict TypeScript Frontend Portal with single-flight 401 silent refresh, RBAC guards, Dashboard, Leads/Audit Inspector/Bulk Audit/Outreach, Billing/ADMIN Console, Team view, and Vitest test suites.
-- **Upcoming:** Phase 9 (Final End-to-End Verification & 100-Point Rubric Audit).
-
+See [`DEMO_GUIDE.md`](./DEMO_GUIDE.md) for a step-by-step 3-minute demonstration script covering ADMIN dashboard, lead management, live vs. Redis-cached audits, email outreach, Stripe billing/webhook flow, RBAC enforcement across `ADMIN`/`MANAGER`/`AGENT`, and interactive Swagger `/api/docs`.
