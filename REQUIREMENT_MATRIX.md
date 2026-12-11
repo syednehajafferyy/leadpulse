@@ -343,7 +343,7 @@
 - **Security Implications:** Prevents credential stuffing on login and API bill exhaustion on PageSpeed/audit routes.
 - **Required Tests:** Unit/integration test exceeding auth limiter threshold and verifying `429` JSON response envelope.
 - **Demonstration:** Burst requests against `/api/v1/auth/login` showing `429 Too Many Requests`.
-- **Status:** `IN_PROGRESS` *(Phase 5 verified: both `/api/v1/auth/*` and `/api/v1/leads/:id/run-audit` + `/bulk-audit` rate limiters wired and verified returning `429 RATE_LIMIT_EXCEEDED` + `Retry-After` in unit and Supertest integration suites; live Redis server verification pending local Windows Redis installation.)*
+- **Status:** `VERIFIED` *(Phase 5 live-Redis verified against real Memurai on `127.0.0.1:6379`: `/api/v1/auth/*` and `/api/v1/leads/:id/run-audit` + `/bulk-audit` limiters verified returning `429 RATE_LIMIT_EXCEEDED` + `Retry-After` with `X-RateLimit-Store: redis` and verified TTL counter key in Memurai, plus documented `memory-fallback` when Redis is unreachable in `redis.live.integration.test.ts`.)*
 
 #### `REQ-24`: Input Sanitization (XSS) & SSRF + DNS Rebinding Prevention
 - **Exact Functionality Required:**
@@ -371,7 +371,7 @@
 - **Security Implications:** Graceful handling of corrupted cache JSON (schema validate on read; delete & recompute on corruption); `AGENT` cannot abuse `forceRefresh=true` to burn external PageSpeed quota.
 - **Required Tests:** Unit tests verifying Redis key format `audit:domain:{hostname}`, `EX 86400` TTL, cache hit skips external callers, `forceRefresh=true` bypasses cache and overwrites key, and integration test verifying `AGENT` + `?forceRefresh=true` -> `403`.
 - **Demonstration:** Run audit twice on same domain; second call completes in `<15ms` with "Redis Cached" badge; toggle "Force Refresh" as `MANAGER` to trigger fresh live audit.
-- **Status:** `IN_PROGRESS` *(Phase 5 mocked-Redis verified: exact `audit:domain:{hostname}` key, 24h `EX 86400` TTL, cache hit/miss/expiration/corruption eviction, Redis-unavailable honesty, and `AGENT` `403` on `?forceRefresh=true` verified in `auditCache.test.ts` and `audit.integration.test.ts`. Live sub-15ms Redis server verification remains pending installation of local Windows Redis such as Memurai Developer or WSL2 `redis-server`.)*
+- **Status:** `VERIFIED` *(Phase 5 live-Redis verified against real Memurai on `127.0.0.1:6379` in `redis.live.integration.test.ts`: exact key `audit:domain:{hostname}`, live `PTTL = 86,399,975 ms` (86,400s), raw Redis `GET = 0.342 ms`, warm endpoint hit `durationMs = 11 ms` with `0` credits & skipped probes, controlled `PEXPIRE` expiry recompute, corrupt JSON eviction, unreachable-Redis non-hit honesty, and `AGENT` `403` vs `MANAGER` `200` on `?forceRefresh=true`.)*
 
 ---
 
@@ -399,7 +399,7 @@
 - **Security Implications:** Verifies every security invariant (RBAC, isolation, SSRF, webhook HMAC, token reuse revocation, redaction) automatically on every change.
 - **Required Tests:** `npm test` executes full suite with 100% pass rate and zero skipped tests.
 - **Demonstration:** Run `npm test` and inspect complete Vitest output.
-- **Status:** `IN_PROGRESS` *(Phase 5 verified: 23 test files / 92 tests passing — 19 unit suites + 4 live `leadpulse_test` Supertest integration suites covering auth, RBAC, leads CRUD, SSRF/DNS rebinding, SSL/HTTP probes, PageSpeed retries/502 refunds, scoring, 24h Redis cache, atomic concurrent credits, and bulk audits; Phases 6–8 add email, Stripe webhook, Swagger docs, and frontend test suites.)*
+- **Status:** `IN_PROGRESS` *(Phase 5 live-Redis verified: 24 test files / 97 tests passing — 19 unit suites + 5 live `leadpulse_test` Supertest integration suites including live Memurai Redis caching & rate-limit verification; Phases 6–8 add email, Stripe webhook, Swagger docs, and frontend test suites.)*
 
 #### `REQ-28`: Live Swagger / OpenAPI 3.0 Documentation (`/api/docs`)
 - **Exact Functionality Required:** Interactive Swagger UI served at `/api/docs` (plus raw OpenAPI JSON at `/api/docs.json` and exported Postman collection optional bonus) with OpenAPI 3.0 specification, `bearerAuth` JWT security scheme, and complete documentation of all `/api/v1/*` endpoints, query parameters, request schemas, and standardized success/error responses.
@@ -476,7 +476,7 @@
 - **Security Implications:** `.env` remains untracked in `.gitignore`; connection check script masks/never prints credentials.
 - **Required Tests:** `npm run check:infra` verifying live PostgreSQL & Redis reachability + live Redis `PING`/`SETEX`/`GET` check during backend integration verification.
 - **Demonstration:** Run `npm run check:infra`, `npm run db:migrate`, `npm run db:seed`, and start backend & frontend directly via `npm` in PowerShell.
-- **Status:** `IN_PROGRESS` *(Phase 0 verified: Docker removed, `npm run check:infra` implemented and confirmed local PostgreSQL 17 accepting connections on `127.0.0.1:5432`; Redis on `127.0.0.1:6379` pending Windows installation via Memurai Developer or WSL2.)*
+- **Status:** `VERIFIED` *(Phase 5 live-infra verified on native Windows with zero Docker: `npm run check:infra` exited `0` confirming PostgreSQL 17 on `127.0.0.1:5432` and Memurai Redis `+PONG` on `127.0.0.1:6379`; live `ioredis` health, 24h audit caching, and Redis rate limiting verified in `redis.live.integration.test.ts`.)*
 
 #### `REQ-34`: Incremental Git History, `.env.example`, Windows PowerShell `README.md` & Verification Deliverables
 - **Exact Functionality Required:** Clean Git repository initialized at root with logical, incremental phase commits; complete `.env.example` files configured for local Windows PostgreSQL 17 & local Redis; comprehensive `README.md` with step-by-step Windows PowerShell setup/startup instructions (no Docker), architecture decisions, DB indexes, Redis caching strategy, SSRF/security hardening, trade-offs, seeded credentials, API endpoints, and demo walkthrough; zero-error `npm run build` and passing `npm test`.
