@@ -146,7 +146,40 @@ export function createBillingModel(prisma: PrismaClient) {
       }
     },
 
+    async recordFailedWebhook(params: {
+      readonly workspaceId: string | null;
+      readonly provider: string;
+      readonly externalEventId: string;
+      readonly eventType: string;
+      readonly amount: number;
+      readonly currency: string;
+      readonly payload: Prisma.InputJsonValue;
+    }): Promise<{ readonly duplicate: boolean }> {
+      try {
+        await prisma.webhookEvent.create({
+          data: {
+            workspaceId: params.workspaceId,
+            provider: params.provider,
+            externalEventId: params.externalEventId,
+            eventType: params.eventType,
+            amount: params.amount,
+            currency: params.currency,
+            creditsAdded: 0,
+            status: WebhookEventStatus.FAILED,
+            payload: params.payload,
+          },
+        });
+        return { duplicate: false };
+      } catch (err: unknown) {
+        if (isPrismaUniqueViolation(err)) {
+          return { duplicate: true };
+        }
+        throw err;
+      }
+    },
+
     async recordIgnoredWebhook(params: {
+      readonly workspaceId?: string | null;
       readonly provider: string;
       readonly externalEventId: string;
       readonly eventType: string;
@@ -155,6 +188,7 @@ export function createBillingModel(prisma: PrismaClient) {
       try {
         await prisma.webhookEvent.create({
           data: {
+            workspaceId: params.workspaceId ?? null,
             provider: params.provider,
             externalEventId: params.externalEventId,
             eventType: params.eventType,
@@ -193,6 +227,32 @@ export function createBillingModel(prisma: PrismaClient) {
 
       return {
         items: items.map(toWebhookEventDto),
+        meta: buildPaginationMeta(total, params.page, params.limit),
+      };
+    },
+
+    async listTransactionsInWorkspace(params: {
+      readonly workspaceId: string;
+      readonly page: number;
+      readonly limit: number;
+    }): Promise<{ readonly items: CreditTransactionDto[]; readonly meta: PaginationMeta }> {
+      const where: Prisma.CreditTransactionWhereInput = {
+        workspaceId: params.workspaceId,
+      };
+      const skip = (params.page - 1) * params.limit;
+
+      const [total, items] = await prisma.$transaction([
+        prisma.creditTransaction.count({ where }),
+        prisma.creditTransaction.findMany({
+          where,
+          orderBy: { createdAt: 'desc' },
+          skip,
+          take: params.limit,
+        }),
+      ]);
+
+      return {
+        items: items.map(toCreditTransactionDto),
         meta: buildPaginationMeta(total, params.page, params.limit),
       };
     },

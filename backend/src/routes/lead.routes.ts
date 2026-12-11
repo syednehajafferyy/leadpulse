@@ -3,7 +3,11 @@ import type { AuditController } from '../controllers/audit.controller';
 import type { LeadController } from '../controllers/lead.controller';
 import { authorizeRoles } from '../middlewares/rbac.middleware';
 import { validate } from '../middlewares/validate.middleware';
-import { bulkAuditBodySchema, runAuditQuerySchema } from '../schemas/audit.schema';
+import {
+  bulkAuditBodySchema,
+  runAuditQuerySchema,
+  sendEmailBodySchema,
+} from '../schemas/audit.schema';
 import {
   createLeadBodySchema,
   leadIdParamsSchema,
@@ -74,6 +78,13 @@ export function createLeadRouter(deps: LeadRouterDependencies): Router {
     deps.auditRateLimiter,
     validate({ params: leadIdParamsSchema, query: runAuditQuerySchema }),
     asyncHandler(deps.auditController.runSingleAudit),
+  );
+
+  router.post(
+    '/:id/send-email',
+    authorizeRoles('ADMIN', 'MANAGER', 'AGENT'),
+    validate({ params: leadIdParamsSchema, body: sendEmailBodySchema }),
+    asyncHandler(deps.auditController.sendAuditEmail),
   );
 
   return router;

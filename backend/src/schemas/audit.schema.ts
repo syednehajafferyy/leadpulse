@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { sanitizePlainText } from '../utils/sanitize';
 
 const queryBooleanSchema = z.preprocess((value: unknown) => {
   if (value === undefined || value === '') return false;
@@ -65,7 +66,29 @@ export const cachedAuditPayloadSchema = z.object({
   auditedAt: z.string(),
 });
 
+export const sendEmailBodySchema = z
+  .object({
+    recipientEmail: z
+      .string()
+      .trim()
+      .toLowerCase()
+      .email('Recipient email must be a valid email address')
+      .max(255)
+      .optional(),
+    customMessage: z
+      .string()
+      .trim()
+      .max(500, 'Custom message must be at most 500 characters')
+      .transform(sanitizePlainText)
+      .refine((val) => val.length > 0, 'Custom message cannot be empty when provided')
+      .optional(),
+  })
+  .strict()
+  .optional()
+  .default({});
+
 export type RunAuditQuery = z.infer<typeof runAuditQuerySchema>;
 export type BulkAuditBody = z.infer<typeof bulkAuditBodySchema>;
 export type CachedAuditPayload = z.infer<typeof cachedAuditPayloadSchema>;
+export type SendEmailBody = z.infer<typeof sendEmailBodySchema>;
 

@@ -53,7 +53,7 @@
 - **Security Implications:** Enforces clear trust boundaries so authorization, validation, and tenant scoping cannot be bypassed inside route definitions.
 - **Required Tests:** Unit tests mocking `models/` layer independently from `services/`; code inspection verifying zero Prisma imports in `src/routes/` or `src/controllers/`.
 - **Demonstration:** Directory tree inspection and import-boundary audit.
-- **Status:** `IN_PROGRESS` *(Phase 5 verified: `auth`, `user`, `lead`, and `audit` routes, controllers, services, schemas, and security utils implemented cleanly with `0` Prisma imports in `src/routes/` or `src/controllers/`; email & billing modules arrive in Phase 6.)*
+- **Status:** `VERIFIED` *(Phase 6 backend verified: complete `routes -> middlewares -> controllers -> services -> models` layering across `auth`, `user`, `lead`, `audit`, `mail`, `billing`, and `webhook` modules with `0` Prisma imports in `src/routes/` or `src/controllers/`; frontend layering arrives in Phase 8.)*
 
 #### `REQ-03`: Fail-Fast Zod `.env` Validation & `.env.example`
 - **Exact Functionality Required:** Validate `NODE_ENV`, `PORT`, `DATABASE_URL`, `REDIS_URL`, `JWT_ACCESS_SECRET`, `JWT_REFRESH_SECRET`, `CORS_ORIGINS`, `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, and `PAGESPEED_API_KEY` (plus `FRONTEND_URL`, `SMTP_FROM`) at server startup using Zod. Fail fast with explicit field errors if any required variable is missing or malformed. Ship clean `.env.example`.
@@ -119,7 +119,7 @@
 - **Security Implications:** Strict server-side enforcement (UI hiding is cosmetic only); every protected route pairs `authenticate` + `authorizeRoles(...)`.
 - **Required Tests:** Unit tests on `authorizeRoles` (allowed role passes, disallowed role throws `403`, missing `req.user` throws `401`); Supertest integration matrix testing `ADMIN`, `MANAGER`, and `AGENT` across restricted endpoints expecting `403`.
 - **Demonstration:** Log in sequentially as `AGENT`, `MANAGER`, and `ADMIN` to prove UI + API `403` enforcement on delete, bulk audit, billing, and forceRefresh.
-- **Status:** `IN_PROGRESS` *(Phase 5 verified: `authorizeRoles(...)` RBAC verified via unit tests and Supertest suites across `/api/v1/users`, `/api/v1/leads` CRUD, `/run-audit` (`forceRefresh` gated to `ADMIN`/`MANAGER`), and `/bulk-audit` (`ADMIN`/`MANAGER` only) on `leadpulse_test`; billing RBAC bindings arrive in Phase 6.)*
+- **Status:** `VERIFIED` *(Phase 6 backend verified: `authorizeRoles(...)` RBAC verified via unit tests and Supertest suites across every backend module — `/api/v1/users`, `/api/v1/leads` CRUD, `/run-audit` (`forceRefresh`), `/bulk-audit`, `/send-email`, `/billing/summary`, `/billing/checkout`, and `ADMIN`-only `/billing/webhooks`, `/billing/transactions`, `/billing/quota` on `leadpulse_test`.)*
 
 #### `REQ-08`: Multi-Tenant Workspace Isolation & Agent Assignment Scoping
 - **Exact Functionality Required:** Every lead, audit report, webhook event, credit balance, and user query is strictly scoped by `req.user.workspaceId`. Cross-workspace resource access returns `404 Not Found` (preventing cross-tenant ID existence leaks). `AGENT` access to a lead in the same workspace not assigned to them returns `403 Forbidden`.
@@ -130,7 +130,7 @@
 - **Security Implications:** Eliminates IDOR (Insecure Direct Object Reference) both across tenants and across agents within the same workspace.
 - **Required Tests:** Integration tests creating a second workspace (`Workspace B`) and asserting `Workspace A` ADMIN cannot read, audit, email, patch, or delete `Workspace B` leads (`404`), and `AGENT` cannot read/audit unassigned leads in their own workspace (`403`).
 - **Demonstration:** Automated Supertest isolation suite passing.
-- **Status:** `IN_PROGRESS` *(Phase 5 verified: strict workspace scoping (`404` cross-tenant) and `AGENT` assigned-only scoping (`403` unassigned) verified across `/api/v1/users`, `/api/v1/leads`, `/run-audit`, and `/bulk-audit` on `leadpulse_test`; email & billing scoping arrives in Phase 6.)*
+- **Status:** `VERIFIED` *(Phase 6 backend verified: strict workspace scoping (`404` cross-tenant) and `AGENT` assigned-only scoping (`403` unassigned) verified across `/api/v1/users`, `/api/v1/leads`, `/run-audit`, `/bulk-audit`, `/send-email`, `/billing/checkout/:sessionId`, `/billing/webhooks`, `/billing/transactions`, and `/billing/quota` on `leadpulse_test`.)*
 
 ---
 
@@ -247,7 +247,7 @@
 - **Security Implications:** HTML-escapes all interpolated lead fields (`companyName`, `domain`, `contactEmail`) to prevent HTML/email injection; rejects header injection (`\r`/`\n`) in email subjects/addresses; returns `502` on SMTP transport failure without falsely updating status to `CONTACTED`.
 - **Required Tests:** Unit tests for HTML template escaping & Nodemailer transport mock; Supertest integration test verifying `200` + lead status transition to `CONTACTED`, `400` if no audit exists, `403` for unassigned `AGENT`, `502` on SMTP error (status unchanged).
 - **Demonstration:** Click "Send Outreach Email" on audited lead; display delivery confirmation / SMTP preview and updated `CONTACTED` badge.
-- **Status:** `NOT_STARTED`
+- **Status:** `VERIFIED` *(Phase 6 verified with mocked Nodemailer transport on `leadpulse_test`: branded responsive HTML + text template with strict XSS/CRLF escaping (`emailTemplate.ts`), `mail.service.ts`, `POST /api/v1/leads/:id/send-email` transitioning lead to `CONTACTED`, rejecting unaudited leads (`400`), preserving status on SMTP `502` failure, and enforcing `AGENT` assignment (`403`) & cross-workspace (`404`) isolation in `emailTemplate.test.ts` and `email.integration.test.ts`. Live external SMTP delivery requires real SMTP credentials in `backend/.env`.)*
 
 #### `REQ-17`: Stripe Test Mode Checkout & Billing Endpoints
 - **Exact Functionality Required:**
@@ -262,7 +262,7 @@
 - **Security Implications:** Prices and credit quantities resolved strictly server-side from catalog (never trust client-sent dollar amount or credit count); `ADMIN`-only protection on webhook logs and quota overrides.
 - **Required Tests:** Supertest tests verifying `ADMIN`/`MANAGER` can create mocked checkout session (`200`), `AGENT` receives `403`, `ADMIN` can inspect webhook logs & override quota while `MANAGER`/`AGENT` receive `403`.
 - **Demonstration:** Launch Stripe Test Checkout from Billing page, view credit pack flow, demonstrate ADMIN webhook logs & quota override.
-- **Status:** `NOT_STARTED`
+- **Status:** `VERIFIED` *(Phase 6 verified with mocked Stripe Checkout API on `leadpulse_test`: Stripe Test Mode `sk_test_*` enforcement, server-authoritative `CREDIT_PACK_CATALOG` (`STARTER_50`, `GROWTH_200`, `AGENCY_500`), `POST /api/v1/billing/checkout`, ownership-validated `GET /api/v1/billing/checkout/:sessionId`, `GET /api/v1/billing/summary`, and `ADMIN`-only `GET /api/v1/billing/webhooks`, `GET /api/v1/billing/transactions`, `PATCH /api/v1/billing/quota` verified in `billing.schema.test.ts` and `billing.webhook.test.ts`. Live Stripe hosted checkout redirect requires a real `sk_test_*` key in `backend/.env`.)*
 
 #### `REQ-18`: Signature-Verified, Idempotent Stripe Webhook & Atomic Credit Management
 - **Exact Functionality Required:**
@@ -276,7 +276,7 @@
 - **Security Implications:** Raw-body HMAC verification prevents spoofed top-ups; unique DB constraint prevents race-condition duplicate webhook replays from double-crediting.
 - **Required Tests:** Supertest tests generating real Stripe webhook signatures via `stripe.webhooks.generateTestHeaderString`: valid signature credits workspace once (`200`), **replaying identical event ID a second time does NOT add credits again (`200`, `duplicate: true`)**, tampered body or wrong secret returns `400`; concurrency unit/integration test proving 2 concurrent audits with 1 credit left allow only 1 execution.
 - **Demonstration:** Trigger Stripe CLI / signed test webhook twice and show credit balance increases exactly once and appears in ADMIN Webhook Audit Log.
-- **Status:** `NOT_STARTED`
+- **Status:** `VERIFIED` *(Phase 6 verified on `leadpulse_test` using real `stripe.webhooks.constructEvent` HMAC verification on raw `express.raw()` body before `express.json()`: rejects missing/invalid/tampered/live-mode signatures (`400`), atomically credits workspace once inside a single PostgreSQL transaction, proves sequential & 3-way concurrent duplicate deliveries grant 0 extra credits via unique `externalEventId`, handles unpaid/expired/failed/out-of-order events safely, and verified atomic audit credit deduction/refund concurrency in `billing.webhook.test.ts` and `audit.integration.test.ts`.)*
 
 ---
 
@@ -291,7 +291,7 @@
 - **Security Implications:** Strict `.strict()` / stripped unknown properties prevent mass-assignment attacks (e.g. injecting `role: 'ADMIN'` or `workspaceId` in `PATCH`/`POST` bodies).
 - **Required Tests:** Unit tests for `validate.middleware.ts` and schema edge cases; Supertest tests sending invalid UUIDs, negative limits, extra unknown fields, invalid emails -> `422`.
 - **Demonstration:** Send malformed request in Swagger UI to inspect standardized `422` field-level validation details.
-- **Status:** `IN_PROGRESS` *(Phase 5 verified: `validate.middleware.ts` + strict Zod schemas for `auth`, `user`, `lead`, and `audit` (`runAuditQuerySchema`, `bulkAuditBodySchema`, `cachedAuditPayloadSchema`) verified in unit and Supertest tests; billing schema arrives in Phase 6.)*
+- **Status:** `VERIFIED` *(Phase 6 verified: `validate.middleware.ts` + `.strict()` Zod schemas with shared `z.infer` DTOs across all backend modules — `auth`, `user`, `lead`, `audit`, `email`, and `billing` — verified in unit and Supertest suites.)*
 
 #### `REQ-20`: Centralized Error Handling Middleware
 - **Exact Functionality Required:** Catch `ApiError`, `ZodError`, JWT errors (`JsonWebTokenError`, `TokenExpiredError`), Prisma errors (`P2002`, `P2025`, `P2003`), `SyntaxError` (bad JSON), and unknown errors in one terminal `error.middleware.ts`, returning `{ success: false, error: { code, message, details }, requestId }`. All async route handlers wrapped with `asyncHandler.ts`.
@@ -313,7 +313,7 @@
 - **Security Implications:** Consistent `404` on cross-workspace lookup prevents tenant enumeration.
 - **Required Tests:** Integration suite explicitly asserts exact HTTP status codes across all error and success paths.
 - **Demonstration:** Verified in Swagger documentation and automated Supertest test output.
-- **Status:** `NOT_STARTED`
+- **Status:** `VERIFIED` *(Phase 6 verified across all backend routes and test suites: `200`, `201`, `204`, `400`, `401`, `403`, `404`, `409`, `413`, `422`, `429`, `500`, and `502` all verified with standardized JSON envelope + `requestId`.)*
 
 ---
 
@@ -399,7 +399,7 @@
 - **Security Implications:** Verifies every security invariant (RBAC, isolation, SSRF, webhook HMAC, token reuse revocation, redaction) automatically on every change.
 - **Required Tests:** `npm test` executes full suite with 100% pass rate and zero skipped tests.
 - **Demonstration:** Run `npm test` and inspect complete Vitest output.
-- **Status:** `IN_PROGRESS` *(Phase 5 live-Redis verified: 24 test files / 97 tests passing — 19 unit suites + 5 live `leadpulse_test` Supertest integration suites including live Memurai Redis caching & rate-limit verification; Phases 6–8 add email, Stripe webhook, Swagger docs, and frontend test suites.)*
+- **Status:** `IN_PROGRESS` *(Phase 6 verified: 28 test files / 109 tests passing — 21 unit suites + 7 live `leadpulse_test` / Memurai Supertest integration suites covering auth, RBAC, leads, SSRF/audit/Redis, email, Stripe checkout, raw-body webhooks, and ADMIN billing; Phases 7–8 add Swagger/security and frontend interceptor suites.)*
 
 #### `REQ-28`: Live Swagger / OpenAPI 3.0 Documentation (`/api/docs`)
 - **Exact Functionality Required:** Interactive Swagger UI served at `/api/docs` (plus raw OpenAPI JSON at `/api/docs.json` and exported Postman collection optional bonus) with OpenAPI 3.0 specification, `bearerAuth` JWT security scheme, and complete documentation of all `/api/v1/*` endpoints, query parameters, request schemas, and standardized success/error responses.

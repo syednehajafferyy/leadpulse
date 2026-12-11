@@ -5,20 +5,30 @@ import {
   getValidatedParams,
   getValidatedQuery,
 } from '../middlewares/validate.middleware';
-import { bulkAuditBodySchema, runAuditQuerySchema } from '../schemas/audit.schema';
+import {
+  bulkAuditBodySchema,
+  runAuditQuerySchema,
+  sendEmailBodySchema,
+} from '../schemas/audit.schema';
 import { leadIdParamsSchema } from '../schemas/lead.schema';
 import type { AuditEngineService } from '../services/auditEngine.service';
+import type { MailService } from '../services/mail.service';
 
-export function createAuditController(auditEngineService: AuditEngineService) {
+export function createAuditController(params: {
+  readonly auditEngineService: AuditEngineService;
+  readonly mailService: MailService;
+}) {
+  const { auditEngineService, mailService } = params;
+
   return {
     runSingleAudit: async (req: Request, res: Response): Promise<void> => {
       const authUser = requireAuthUser(req);
-      const params = getValidatedParams(req, leadIdParamsSchema);
+      const routeParams = getValidatedParams(req, leadIdParamsSchema);
       const query = getValidatedQuery(req, runAuditQuerySchema);
 
       const result = await auditEngineService.runSingleAudit(
         authUser,
-        params.id,
+        routeParams.id,
         query.forceRefresh,
       );
 
@@ -39,8 +49,20 @@ export function createAuditController(auditEngineService: AuditEngineService) {
         data: summary,
       });
     },
+
+    sendAuditEmail: async (req: Request, res: Response): Promise<void> => {
+      const authUser = requireAuthUser(req);
+      const routeParams = getValidatedParams(req, leadIdParamsSchema);
+      const body = getValidatedBody(req, sendEmailBodySchema);
+
+      const delivery = await mailService.sendAuditEmail(authUser, routeParams.id, body);
+
+      res.status(200).json({
+        success: true,
+        data: delivery,
+      });
+    },
   };
 }
 
 export type AuditController = ReturnType<typeof createAuditController>;
-

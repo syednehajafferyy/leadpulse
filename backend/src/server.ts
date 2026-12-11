@@ -4,7 +4,7 @@ import { EnvValidationError, loadEnv } from './config/env';
 import { disconnectPrisma, getPrismaClient } from './config/prisma';
 import { createRedisManager } from './config/redis';
 import { createModels } from './models';
-import { createApiV1Router } from './routes';
+import { createV1Routers } from './routes';
 import { assertAllowedDatabaseTarget } from './utils/dbSafety';
 import { createLogger } from './utils/logger';
 
@@ -43,8 +43,8 @@ async function bootstrap(): Promise<void> {
     );
   }
 
-  const apiRouter = createApiV1Router({ env, models, redis, logger });
-  const app = createApp({ env, redis, logger, apiRouter });
+  const { apiRouter, webhookRouter } = createV1Routers({ env, models, redis, logger });
+  const app = createApp({ env, redis, logger, webhookRouter, apiRouter });
 
   const server = app.listen(env.PORT, () => {
     logger.info(
