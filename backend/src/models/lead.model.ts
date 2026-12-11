@@ -41,6 +41,10 @@ export interface LeadDto {
   readonly updatedAt: string;
 }
 
+export interface LeadDetailDto extends LeadDto {
+  readonly auditReports: AuditReportSummaryDto[];
+}
+
 export interface PaginationMeta {
   readonly total: number;
   readonly page: number;
@@ -102,6 +106,13 @@ export function toLeadDto(lead: LeadWithRelations): LeadDto {
   };
 }
 
+export function toLeadDetailDto(lead: LeadWithRelations): LeadDetailDto {
+  return {
+    ...toLeadDto(lead),
+    auditReports: lead.auditReports.map(toAuditReportSummaryDto),
+  };
+}
+
 export function buildPaginationMeta(
   total: number,
   page: number,
@@ -144,9 +155,11 @@ export function createLeadModel(prisma: PrismaClient) {
           : {}),
       };
 
-      const orderBy: Prisma.LeadOrderByWithRelationInput = {
-        [filters.sortBy]: filters.sortOrder,
-      };
+      const orderBy: Prisma.LeadOrderByWithRelationInput[] = [
+        { [filters.sortBy]: filters.sortOrder },
+        { createdAt: 'desc' },
+        { id: 'asc' },
+      ];
 
       const skip = (filters.page - 1) * filters.limit;
 

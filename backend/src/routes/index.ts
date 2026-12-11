@@ -3,12 +3,15 @@ import type { Logger } from 'pino';
 import type { AppEnv } from '../config/env';
 import type { RedisManager } from '../config/redis';
 import { createAuthController } from '../controllers/auth.controller';
+import { createLeadController } from '../controllers/lead.controller';
 import { createUserController } from '../controllers/user.controller';
 import { createAuthMiddleware } from '../middlewares/auth.middleware';
 import { createAuthRateLimiter } from '../middlewares/rateLimit.middleware';
 import type { ModelsRegistry } from '../models';
 import { createAuthService } from '../services/auth.service';
+import { createLeadService } from '../services/lead.service';
 import { createAuthRouter } from './auth.routes';
+import { createLeadRouter } from './lead.routes';
 import { createUserRouter } from './user.routes';
 
 export interface ApiV1RouterDependencies {
@@ -40,6 +43,8 @@ export function createApiV1Router(deps: ApiV1RouterDependencies): Router {
   });
 
   const userController = createUserController(authService);
+  const leadService = createLeadService(deps.models);
+  const leadController = createLeadController(leadService);
 
   router.use(
     '/auth',
@@ -54,6 +59,14 @@ export function createApiV1Router(deps: ApiV1RouterDependencies): Router {
     '/users',
     createUserRouter({
       controller: userController,
+      authenticate,
+    }),
+  );
+
+  router.use(
+    '/leads',
+    createLeadRouter({
+      controller: leadController,
       authenticate,
     }),
   );
