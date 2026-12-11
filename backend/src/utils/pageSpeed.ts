@@ -4,8 +4,8 @@ import { ApiError } from './ApiError';
 export const PAGESPEED_ENDPOINT =
   'https://www.googleapis.com/pagespeedonline/v5/runPagespeed' as const;
 
-export const DEFAULT_PAGESPEED_TIMEOUT_MS = 15_000;
-export const DEFAULT_PAGESPEED_MAX_RETRIES = 2;
+export const DEFAULT_PAGESPEED_TIMEOUT_MS = 45_000;
+export const DEFAULT_PAGESPEED_MAX_RETRIES = 1;
 export const DEFAULT_PAGESPEED_BACKOFF_MS = 500;
 
 const RETRYABLE_HTTP_STATUSES = new Set<number>([429, 500, 502, 503, 504]);
@@ -132,8 +132,33 @@ export async function fetchPageSpeedInsights(
           );
         }
 
+        let upstreamDetail = '';
+        try {
+          const errBody: unknown = await response.json();
+          if (
+            typeof errBody === 'object' &&
+            errBody !== null &&
+            'error' in errBody &&
+            typeof errBody.error === 'object' &&
+            errBody.error !== null &&
+            'message' in errBody.error &&
+            typeof errBody.error.message === 'string'
+          ) {
+            const sanitized = errBody.error.message
+              .replace(/key=[^&\s]+/gi, 'key=[REDACTED]')
+              .split(options.apiKey)
+              .join('[REDACTED]')
+              .trim();
+            if (sanitized.length > 0) {
+              upstreamDetail = `: ${sanitized.slice(0, 220)}`;
+            }
+          }
+        } catch {
+          // Ignore unparseable error bodies
+        }
+
         throw ApiError.badGateway(
-          `Google PageSpeed Insights upstream error (HTTP ${status})`,
+          `Google PageSpeed Insights upstream error (HTTP ${status})${upstreamDetail}`,
           'UPSTREAM_PAGESPEED_ERROR',
         );
       }

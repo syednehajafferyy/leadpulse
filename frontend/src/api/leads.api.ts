@@ -68,6 +68,8 @@ export function createLeadsApi(client: LeadPulseApiClient = apiClient) {
         undefined,
         {
           params: options.forceRefresh ? { forceRefresh: true } : undefined,
+          // Live Google PageSpeed Insights scans can take 20-45s (+1 bounded retry)
+          timeout: 95_000,
         },
       );
       return response.data.data;
@@ -77,6 +79,9 @@ export function createLeadsApi(client: LeadPulseApiClient = apiClient) {
       const response = await client.http.post<ApiSuccessEnvelope<BulkAuditSummaryDto>>(
         '/leads/bulk-audit',
         input,
+        {
+          timeout: 180_000,
+        },
       );
       return response.data.data;
     },
