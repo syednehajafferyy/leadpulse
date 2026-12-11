@@ -35,7 +35,7 @@
 - **Security Implications:** Eliminates unsafe type coercions that could mask `undefined` auth contexts, null workspace checks, or malformed external payloads.
 - **Required Tests:** `npx tsc --noEmit` in both `/backend` and `/frontend`; static audit grep confirming zero `any` escapes in `src/`.
 - **Demonstration:** Execute `npm run typecheck` and `npm run build` in root, backend, and frontend with exit code `0`.
-- **Status:** `IN_PROGRESS` *(Phase 1 verified: `backend/src` and `backend/tests` pass `tsc --noEmit` with `strict: true`, zero `any`, zero `@ts-ignore`, zero unsafe casts; frontend portal still ahead in Phase 8.)*
+- **Status:** `IN_PROGRESS` *(Phase 7 backend verified: all 83 `.ts` files across `backend/src` and `backend/tests` pass `tsc --noEmit` with `strict: true`, zero `any`, zero `@ts-ignore`, zero unsafe casts; frontend portal still ahead in Phase 8.)*
 
 #### `REQ-02`: Clean Layered Backend Architecture & Required Folder Structure
 - **Exact Functionality Required:** Strict `routes -> middlewares -> controllers -> services -> models/repositories` layering with **zero SQL/ORM queries inside route files** and HTTP-transport-only controllers. Required directory structure under `/backend`: `prisma/`, `src/config/`, `src/controllers/`, `src/services/`, `src/models/`, `src/routes/`, `src/middlewares/`, `src/types/`, `src/utils/`, `tests/`.
@@ -400,7 +400,7 @@
 - **Security Implications:** Verifies every security invariant (RBAC, isolation, SSRF, webhook HMAC, token reuse revocation, redaction) automatically on every change.
 - **Required Tests:** `npm test` executes full suite with 100% pass rate and zero skipped tests.
 - **Demonstration:** Run `npm test` and inspect complete Vitest output.
-- **Status:** `IN_PROGRESS` *(Phase 6 verified: 28 test files / 109 tests passing — 21 unit suites + 7 live `leadpulse_test` / Memurai Supertest integration suites covering auth, RBAC, leads, SSRF/audit/Redis, email, Stripe checkout, raw-body webhooks, and ADMIN billing; Phases 7–8 add Swagger/security and frontend interceptor suites.)*
+- **Status:** `IN_PROGRESS` *(Phase 7 verified: 29 test files / 115 tests passing — 21 unit suites + 8 integration suites covering auth, RBAC, leads, SSRF/audit/live Memurai Redis, email, Stripe checkout, raw-body webhooks, ADMIN billing, and OpenAPI/security/runtime-RBAC verification; Phase 8 adds frontend interceptor tests.)*
 
 #### `REQ-28`: Live Swagger / OpenAPI 3.0 Documentation (`/api/docs`)
 - **Exact Functionality Required:** Interactive Swagger UI served at `/api/docs` (plus raw OpenAPI JSON at `/api/docs.json` and exported Postman collection optional bonus) with OpenAPI 3.0 specification, `bearerAuth` JWT security scheme, and complete documentation of all `/api/v1/*` endpoints, query parameters, request schemas, and standardized success/error responses.
@@ -411,7 +411,7 @@
 - **Security Implications:** Helmet CSP configured cleanly for `/api/docs` only so global API security headers remain strict; no hardcoded production secrets in examples.
 - **Required Tests:** Supertest test asserting `GET /api/docs.json` returns `200` valid OpenAPI `3.0.x` JSON containing all core paths and `bearerAuth` scheme, and `GET /api/docs/` returns `200` HTML.
 - **Demonstration:** Open `http://localhost:4000/api/docs`, click **Authorize**, paste JWT Bearer token, and execute `GET /api/v1/leads`.
-- **Status:** `NOT_STARTED`
+- **Status:** `VERIFIED` *(Phase 7 verified: complete OpenAPI `3.0.3` spec in `backend/src/config/swagger.ts` documenting all 24 operations across 18 paths, JWT Bearer auth, `lp_refresh_token` HttpOnly cookie, raw-body `stripe-signature` webhook, and `x-roles` RBAC; served via Swagger UI at `/api/docs` (route-scoped CSP) and JSON at `/api/docs.json`, plus secret-free Postman v2.1 collection at `backend/postman/leadpulse.postman_collection.json`; verified by 6 tests in `backend/tests/integration/docs.security.test.ts` including dynamic OpenAPI-vs-runtime `401`/`403` RBAC checks, CORS, Helmet, `413` payload cap, raw-body Stripe webhook rejection, and zero secret leakage.)*
 
 ---
 

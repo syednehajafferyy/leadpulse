@@ -1,11 +1,13 @@
 import cookieParser from 'cookie-parser';
 import cors from 'cors';
-import express, { type Express, type Request, type Response, type Router } from 'express';
+import express, { type Express, type NextFunction, type Request, type Response, type Router } from 'express';
 import helmet from 'helmet';
 import type { Logger } from 'pino';
+import swaggerUi from 'swagger-ui-express';
 import { createCorsOptions } from './config/cors';
 import type { AppEnv } from './config/env';
 import type { RedisManager } from './config/redis';
+import { buildOpenApiSpec } from './config/swagger';
 import { createErrorMiddleware, notFoundMiddleware } from './middlewares/error.middleware';
 import { createApiRateLimiter } from './middlewares/rateLimit.middleware';
 import { requestIdMiddleware } from './middlewares/requestId.middleware';
@@ -70,7 +72,36 @@ export function createApp(deps: CreateAppDependencies): Express {
     }),
   );
 
-  // 6. Versioned API mount point with global API rate limiter
+  // 6. Interactive OpenAPI 3.0 Documentation (/api/docs & /api/docs.json)
+  const openApiSpec = buildOpenApiSpec({
+    serverUrl: `http://127.0.0.1:${deps.env.PORT}`,
+  });
+
+  app.get('/api/docs.json', (_req: Request, res: Response) => {
+    res.status(200).json(openApiSpec);
+  });
+
+  // Allow Swagger UI's own inline assets strictly on /api/docs while preserving strict Helmet CSP globally
+  app.use(
+    '/api/docs',
+    (_req: Request, res: Response, next: NextFunction) => {
+      res.setHeader(
+        'Content-Security-Policy',
+        "default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; img-src 'self' data:;",
+      );
+      next();
+    },
+    swaggerUi.serve,
+    swaggerUi.setup(openApiSpec, {
+      explorer: true,
+      customSiteTitle: 'LeadPulse SaaS — OpenAPI 3.0 Docs',
+      swaggerOptions: {
+        persistAuthorization: true,
+      },
+    }),
+  );
+
+  // 7. Versioned API mount point with global API rate limiter
   const apiRateLimiter = createApiRateLimiter({
     redis: deps.redis,
     enabled: deps.env.RATE_LIMIT_ENABLED,
@@ -82,7 +113,7 @@ export function createApp(deps: CreateAppDependencies): Express {
     app.use('/api/v1', deps.apiRouter);
   }
 
-  // 7. Terminal 404 & centralized error middleware
+  // 8. Terminal 404 & centralized error middleware
   app.use(notFoundMiddleware);
   app.use(
     createErrorMiddleware({

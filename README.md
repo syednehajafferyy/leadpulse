@@ -116,8 +116,20 @@ In `NODE_ENV=development` and `NODE_ENV=test`, the server boots cleanly without 
 
 ---
 
+## Interactive API Documentation & Postman Collection
+
+When the backend server is running (`npm run dev:backend`, default port `4000`):
+
+- **Swagger UI (Interactive OpenAPI 3.0):** `http://127.0.0.1:4000/api/docs`
+  - Supports JWT Bearer authentication (**Authorize** -> `bearerAuth`), documents `lp_refresh_token` HttpOnly cookie rotation, `stripe-signature` raw-body HMAC verification, and per-endpoint RBAC roles (`ADMIN`, `MANAGER`, `AGENT`) across all 24 operations.
+- **Raw OpenAPI 3.0.3 JSON Spec:** `http://127.0.0.1:4000/api/docs.json`
+- **Postman Collection (v2.1, secret-free):** [`backend/postman/leadpulse.postman_collection.json`](./backend/postman/leadpulse.postman_collection.json)
+  - Import into Postman, set collection variables `userEmail` and `userPassword`, run **Login** (auto-saves `accessToken`, `workspaceId`, and `userId`), and exercise every endpoint group.
+
+---
+
 ## Current Milestone Status
 
-- **Completed & Verified (Phases 0–6):** Strict TS monorepo, native Windows infra (`PostgreSQL 17` + `Memurai Redis`), Prisma schema/migrations/seed, JWT Auth + Refresh Rotation + Reuse Detection + RBAC, Workspace-Isolated Lead CRUD + Pagination/Filtering/Sorting, SSRF/DNS-pinned Audit Engine + PageSpeed v5 + Scoring + 24h Redis Cache + Atomic Credits, Branded HTML SMTP Outreach Email, Stripe Test Mode Checkout, Raw-Body Signature-Verified Idempotent Stripe Webhooks, and ADMIN Billing Console.
-- **Upcoming:** Phase 7 (Swagger OpenAPI 3.0 `/api/docs`), Phase 8 (Frontend TypeScript Portal), Phase 9 (End-to-End Verification & Final Rubric Audit).
+- **Completed & Verified (Phases 0–7):** Strict TS monorepo, native Windows infra (`PostgreSQL 17` + `Memurai Redis`), Prisma schema/migrations/seed, JWT Auth + Refresh Rotation + Reuse Detection + RBAC, Workspace-Isolated Lead CRUD + Pagination/Filtering/Sorting, SSRF/DNS-pinned Audit Engine + PageSpeed v5 + Scoring + 24h Redis Cache + Atomic Credits, Branded HTML SMTP Outreach Email, Stripe Test Mode Checkout, Raw-Body Signature-Verified Idempotent Stripe Webhooks, ADMIN Billing Console, Interactive Swagger UI (`/api/docs`), OpenAPI 3.0.3 JSON (`/api/docs.json`), Postman v2.1 Collection, and automated documentation & security verification suite.
+- **Upcoming:** Phase 8 (Frontend TypeScript Portal), Phase 9 (End-to-End Verification & Final Rubric Audit).
 
