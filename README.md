@@ -72,7 +72,7 @@ npm run dev
 | --- | --- | --- | --- |
 | `ADMIN` | `admin@leadpulse.local` | `AdminPassword123!` | Full workspace management, delete leads, bulk audits, `forceRefresh`, billing checkout, webhook logs, transaction ledger, quota overrides |
 | `MANAGER` | `manager@leadpulse.local` | `ManagerPassword123!` | Create/edit/assign leads, view all workspace leads, single & bulk audits, `forceRefresh`, outreach emails, Stripe Checkout |
-| `AGENT` | `agent@leadpulse.local` | `AgentPassword123!` | View assigned leads only, run single-domain audits on assigned leads, send outreach emails on assigned leads, read-only billing summary |
+| `AGENT` | `agent@leadpulse.local` | `AgentPassword123!` | View assigned leads only, run single-domain audits on assigned leads, send outreach emails on assigned leads (no billing route access; reads credit balance via `/auth/me`) |
 
 ---
 
@@ -120,3 +120,4 @@ In `NODE_ENV=development` and `NODE_ENV=test`, the server boots cleanly without 
 
 - **Completed & Verified (Phases 0–6):** Strict TS monorepo, native Windows infra (`PostgreSQL 17` + `Memurai Redis`), Prisma schema/migrations/seed, JWT Auth + Refresh Rotation + Reuse Detection + RBAC, Workspace-Isolated Lead CRUD + Pagination/Filtering/Sorting, SSRF/DNS-pinned Audit Engine + PageSpeed v5 + Scoring + 24h Redis Cache + Atomic Credits, Branded HTML SMTP Outreach Email, Stripe Test Mode Checkout, Raw-Body Signature-Verified Idempotent Stripe Webhooks, and ADMIN Billing Console.
 - **Upcoming:** Phase 7 (Swagger OpenAPI 3.0 `/api/docs`), Phase 8 (Frontend TypeScript Portal), Phase 9 (End-to-End Verification & Final Rubric Audit).
+

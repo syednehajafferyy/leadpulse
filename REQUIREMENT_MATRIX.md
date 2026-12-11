@@ -252,8 +252,9 @@
 #### `REQ-17`: Stripe Test Mode Checkout & Billing Endpoints
 - **Exact Functionality Required:**
   - `POST /api/v1/billing/checkout` (`ADMIN`, `MANAGER` only): validates selected credit pack (`STARTER_50`, `GROWTH_200`, `AGENCY_500`), creates Stripe Test Mode Checkout Session (`mode: 'payment'`) with server-controlled pricing and `metadata: { workspaceId, userId, packId, credits }`, returning `{ checkoutUrl, sessionId }`.
-  - `GET /api/v1/billing/summary` (`ADMIN`, `MANAGER`, `AGENT`): returns workspace `auditCredits`, `planTier`, available credit packs, and recent credit transactions.
+  - `GET /api/v1/billing/summary` (`ADMIN`, `MANAGER` only — `AGENT` receives `403` and reads workspace credit count via `GET /api/v1/auth/me`): returns workspace `auditCredits`, `planTier`, Stripe config readiness, and server-authoritative credit packs.
   - `GET /api/v1/billing/webhooks` (`ADMIN` only): paginated billing/webhook audit log from `WebhookEvent`.
+  - `GET /api/v1/billing/transactions` (`ADMIN` only): paginated workspace credit transaction ledger.
   - `PATCH /api/v1/billing/quota` (`ADMIN` only): manual workspace credit quota override recorded in `CreditTransaction` (`ADMIN_OVERRIDE`).
 - **Relevant Backend Components:** `billing.routes.ts`, `billing.controller.ts`, `billing.service.ts`, `billing.model.ts`, `billing.schema.ts`.
 - **Relevant Frontend Components:** `BillingPage.tsx` (Credit Pack cards -> Stripe redirect, Checkout success/cancel banners, ADMIN Webhook Logs table, ADMIN Quota Override form).
@@ -262,7 +263,7 @@
 - **Security Implications:** Prices and credit quantities resolved strictly server-side from catalog (never trust client-sent dollar amount or credit count); `ADMIN`-only protection on webhook logs and quota overrides.
 - **Required Tests:** Supertest tests verifying `ADMIN`/`MANAGER` can create mocked checkout session (`200`), `AGENT` receives `403`, `ADMIN` can inspect webhook logs & override quota while `MANAGER`/`AGENT` receive `403`.
 - **Demonstration:** Launch Stripe Test Checkout from Billing page, view credit pack flow, demonstrate ADMIN webhook logs & quota override.
-- **Status:** `VERIFIED` *(Phase 6 verified with mocked Stripe Checkout API on `leadpulse_test`: Stripe Test Mode `sk_test_*` enforcement, server-authoritative `CREDIT_PACK_CATALOG` (`STARTER_50`, `GROWTH_200`, `AGENCY_500`), `POST /api/v1/billing/checkout`, ownership-validated `GET /api/v1/billing/checkout/:sessionId`, `GET /api/v1/billing/summary`, and `ADMIN`-only `GET /api/v1/billing/webhooks`, `GET /api/v1/billing/transactions`, `PATCH /api/v1/billing/quota` verified in `billing.schema.test.ts` and `billing.webhook.test.ts`. Live Stripe hosted checkout redirect requires a real `sk_test_*` key in `backend/.env`.)*
+- **Status:** `VERIFIED` *(Phase 6 RBAC-audited & verified with mocked Stripe Checkout API on `leadpulse_test`: Stripe Test Mode `sk_test_*` enforcement, server-authoritative `CREDIT_PACK_CATALOG` (`STARTER_50`, `GROWTH_200`, `AGENCY_500`), `ADMIN`/`MANAGER` access on `POST /api/v1/billing/checkout` (per `ASSESSMENT.md` line 55), `GET /api/v1/billing/checkout/:sessionId`, and `GET /api/v1/billing/summary` (`AGENT` -> `403` on all billing endpoints), plus strictly `ADMIN`-only `GET /api/v1/billing/webhooks`, `GET /api/v1/billing/transactions`, `PATCH /api/v1/billing/quota` (`MANAGER` & `AGENT` -> `403`) verified in `billing.schema.test.ts` and `billing.webhook.test.ts`.)*
 
 #### `REQ-18`: Signature-Verified, Idempotent Stripe Webhook & Atomic Credit Management
 - **Exact Functionality Required:**

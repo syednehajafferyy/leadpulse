@@ -217,13 +217,25 @@ describe('Phase 6 Integration Suite — Stripe Test Checkout, Raw-Body Idempoten
     expect(checkout.body.data.checkoutUrl).toContain('checkout.stripe.com');
     const sessionId = checkout.body.data.sessionId as string;
 
-    // 4. Owning workspace ADMIN/MANAGER can inspect checkout session status (still unpaid, 0 credits added)
+    // 4. Owning workspace ADMIN and MANAGER can inspect checkout session status (still unpaid, 0 credits added)
     const ownStatus = await request(app)
       .get(`/api/v1/billing/checkout/${sessionId}`)
       .set('Authorization', `Bearer ${adminAToken}`);
     expect(ownStatus.status).toBe(200);
     expect(ownStatus.body.data.sessionId).toBe(sessionId);
     expect(ownStatus.body.data.packId).toBe('GROWTH_200');
+
+    const managerStatus = await request(app)
+      .get(`/api/v1/billing/checkout/${sessionId}`)
+      .set('Authorization', `Bearer ${managerAToken}`);
+    expect(managerStatus.status).toBe(200);
+
+    // AGENT forbidden from inspecting checkout session -> 403
+    const agentCheckoutStatus = await request(app)
+      .get(`/api/v1/billing/checkout/${sessionId}`)
+      .set('Authorization', `Bearer ${agentAToken}`);
+    expect(agentCheckoutStatus.status).toBe(403);
+    expect(agentCheckoutStatus.body.error.code).toBe('FORBIDDEN');
 
     // 5. Cross-workspace ADMIN B cannot inspect Workspace A's session -> 404
     const crossStatus = await request(app)
@@ -514,13 +526,19 @@ describe('Phase 6 Integration Suite — Stripe Test Checkout, Raw-Body Idempoten
       .set('stripe-signature', paidSigned.signature)
       .send(paidSigned.rawPayload);
 
-    // Summary readable by all workspace roles
+    // Summary accessible to ADMIN & MANAGER (for Stripe plan upgrades), blocked (403) for AGENT
+    const managerSummary = await request(app)
+      .get('/api/v1/billing/summary')
+      .set('Authorization', `Bearer ${managerAToken}`);
+    expect(managerSummary.status).toBe(200);
+    expect(managerSummary.body.data.workspace.auditCredits).toBe(60);
+    expect(managerSummary.body.data.creditPacks).toHaveLength(3);
+
     const agentSummary = await request(app)
       .get('/api/v1/billing/summary')
       .set('Authorization', `Bearer ${agentAToken}`);
-    expect(agentSummary.status).toBe(200);
-    expect(agentSummary.body.data.workspace.auditCredits).toBe(60);
-    expect(agentSummary.body.data.creditPacks).toHaveLength(3);
+    expect(agentSummary.status).toBe(403);
+    expect(agentSummary.body.error.code).toBe('FORBIDDEN');
 
     // MANAGER and AGENT MUST be blocked (403) from all ADMIN-only billing endpoints
     for (const token of [managerAToken, agentAToken]) {

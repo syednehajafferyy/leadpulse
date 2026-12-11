@@ -351,10 +351,12 @@ All authenticated endpoints enforce `workspaceId === req.user.workspaceId` autom
 | `/api/v1/leads/:id/run-audit` | `POST` | Yes (`forceRefresh` OK) | Yes (`forceRefresh` OK) | Assigned only (`forceRefresh` -> `403`) | Quota rate-limited |
 | `/api/v1/leads/bulk-audit` | `POST` | Yes | Yes | `403` | Max 10 leads per batch |
 | `/api/v1/leads/:id/send-email` | `POST` | WS lead | WS lead | Assigned only (`403` else) | Requires existing `AuditReport` |
-| `/api/v1/billing/summary` | `GET` | Yes | Yes | Yes (read-only) | Credits, plan tier, pack catalog |
-| `/api/v1/billing/checkout` | `POST` | Yes | Yes | `403` | Launches Stripe Test Checkout |
-| `/api/v1/billing/webhooks` | `GET` | Yes | `403` | `403` | Paginated `WebhookEvent` audit log |
-| `/api/v1/billing/quota` | `PATCH` | Yes | `403` | `403` | Manual workspace credit override |
+| `/api/v1/billing/summary` | `GET` | Yes | Yes | `403` | Credits, plan tier, pack catalog (AGENT gets credits via `/auth/me`) |
+| `/api/v1/billing/checkout` | `POST` | Yes | Yes | `403` | Launches Stripe Test Checkout (per `ASSESSMENT.md` MANAGER permission) |
+| `/api/v1/billing/checkout/:sessionId` | `GET` | Yes | Yes | `403` | Read-only ownership-verified checkout status (`404` cross-WS) |
+| `/api/v1/billing/webhooks` | `GET` | Yes | `403` | `403` | Paginated `WebhookEvent` audit log (ADMIN only) |
+| `/api/v1/billing/transactions` | `GET` | Yes | `403` | `403` | Paginated `CreditTransaction` ledger (ADMIN only) |
+| `/api/v1/billing/quota` | `PATCH` | Yes | `403` | `403` | Manual workspace credit override (ADMIN only) |
 | `/api/v1/webhooks/stripe` | `POST` | Signed | Signed | Signed | Raw-body HMAC verification (no JWT) |
 
 ---

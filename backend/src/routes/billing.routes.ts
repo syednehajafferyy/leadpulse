@@ -22,7 +22,7 @@ export function createBillingRouter(deps: BillingRouterDependencies): Router {
 
   router.get(
     '/summary',
-    authorizeRoles('ADMIN', 'MANAGER', 'AGENT'),
+    authorizeRoles('ADMIN', 'MANAGER'),
     asyncHandler(deps.controller.getSummary),
   );
 

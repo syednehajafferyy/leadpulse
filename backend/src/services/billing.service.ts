@@ -288,6 +288,13 @@ export function createBillingService(deps: BillingServiceDependencies) {
 
   return {
     async getSummary(authUser: AuthenticatedUser): Promise<BillingSummaryResult> {
+      if (authUser.role !== 'ADMIN' && authUser.role !== 'MANAGER') {
+        throw ApiError.forbidden(
+          'Only ADMIN or MANAGER can access workspace billing summary',
+          'FORBIDDEN',
+        );
+      }
+
       const workspace = await models.workspace.findById(authUser.workspaceId);
       if (!workspace) {
         throw ApiError.notFound('Workspace not found', 'WORKSPACE_NOT_FOUND');
