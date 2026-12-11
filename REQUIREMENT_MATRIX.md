@@ -35,7 +35,7 @@
 - **Security Implications:** Eliminates unsafe type coercions that could mask `undefined` auth contexts, null workspace checks, or malformed external payloads.
 - **Required Tests:** `npx tsc --noEmit` in both `/backend` and `/frontend`; static audit grep confirming zero `any` escapes in `src/`.
 - **Demonstration:** Execute `npm run typecheck` and `npm run build` in root, backend, and frontend with exit code `0`.
-- **Status:** `IN_PROGRESS` *(Phase 7 backend verified: all 83 `.ts` files across `backend/src` and `backend/tests` pass `tsc --noEmit` with `strict: true`, zero `any`, zero `@ts-ignore`, zero unsafe casts; frontend portal still ahead in Phase 8.)*
+- **Status:** `VERIFIED` *(Phase 8 verified across full monorepo: 83 backend `.ts` files + 34 frontend `.ts`/`.tsx` files pass `npm run typecheck` and `npm run build` with `strict: true`, `noImplicitAny: true`, `strictNullChecks: true`, zero `any`, zero `@ts-ignore`, zero unsafe casts.)*
 
 #### `REQ-02`: Clean Layered Backend Architecture & Required Folder Structure
 - **Exact Functionality Required:** Strict `routes -> middlewares -> controllers -> services -> models/repositories` layering with **zero SQL/ORM queries inside route files** and HTTP-transport-only controllers. Required directory structure under `/backend`: `prisma/`, `src/config/`, `src/controllers/`, `src/services/`, `src/models/`, `src/routes/`, `src/middlewares/`, `src/types/`, `src/utils/`, `tests/`.
@@ -400,7 +400,7 @@
 - **Security Implications:** Verifies every security invariant (RBAC, isolation, SSRF, webhook HMAC, token reuse revocation, redaction) automatically on every change.
 - **Required Tests:** `npm test` executes full suite with 100% pass rate and zero skipped tests.
 - **Demonstration:** Run `npm test` and inspect complete Vitest output.
-- **Status:** `IN_PROGRESS` *(Phase 7 verified: 29 test files / 115 tests passing — 21 unit suites + 8 integration suites covering auth, RBAC, leads, SSRF/audit/live Memurai Redis, email, Stripe checkout, raw-body webhooks, ADMIN billing, and OpenAPI/security/runtime-RBAC verification; Phase 8 adds frontend interceptor tests.)*
+- **Status:** `VERIFIED` *(Phase 8 verified: 32 test files / 128 tests passing via root `npm test` — 29 backend suites / 115 tests + 3 frontend Vitest suites / 13 tests covering Axios single-flight 401 concurrency, auth/RBAC route guards, Leads/Audit/Outreach UI, and loading/error states.)*
 
 #### `REQ-28`: Live Swagger / OpenAPI 3.0 Documentation (`/api/docs`)
 - **Exact Functionality Required:** Interactive Swagger UI served at `/api/docs` (plus raw OpenAPI JSON at `/api/docs.json` and exported Postman collection optional bonus) with OpenAPI 3.0 specification, `bearerAuth` JWT security scheme, and complete documentation of all `/api/v1/*` endpoints, query parameters, request schemas, and standardized success/error responses.
@@ -426,7 +426,7 @@
 - **Security Implications:** Prevents concurrent-request refresh storms that would falsely trigger refresh token reuse detection! Access token kept in memory (not `localStorage`).
 - **Required Tests:** Frontend Vitest unit test firing 3 simultaneous requests that receive `401`, asserting `/auth/refresh` is invoked **exactly once** and all 3 original requests succeed on retry.
 - **Demonstration:** Let access token expire or simulate 401 in DevTools Network tab; observe single silent refresh + seamless UI continuation.
-- **Status:** `NOT_STARTED`
+- **Status:** `VERIFIED` *(Phase 8 verified: `frontend/src/api/client.ts` + `AuthContext.tsx` store access tokens strictly in memory (zero `localStorage`/`sessionStorage`), send backend HttpOnly refresh cookies via `withCredentials: true`, coalesce concurrent 401 responses behind strictly 1 `POST /api/v1/auth/refresh` flight, handle failed refresh/token reuse expiration without infinite retry loops, and verified by 5/5 tests in `frontend/src/tests/refreshInterceptor.test.ts`.)*
 
 #### `REQ-30`: Role-Based Route Guards & Responsive Dashboard Shell
 - **Exact Functionality Required:** Protected route wrapper redirecting unauthenticated users to `/login`; `RoleGuard` protecting role-restricted pages (e.g., Billing for `ADMIN`/`MANAGER`, Webhook Logs & Quota Override for `ADMIN`); responsive Tailwind CSS navigation layout working cleanly on mobile and desktop viewports with workspace name, user role badge, and live credit counter.
@@ -437,7 +437,7 @@
 - **Security Implications:** Mirrors backend RBAC cleanly in UX while relying on backend for authoritative enforcement.
 - **Required Tests:** `tsc --noEmit`, `vite build`, manual/automated responsive viewport verification across mobile (`375px`) and desktop (`1440px`).
 - **Demonstration:** Switch roles (`AGENT`, `MANAGER`, `ADMIN`) and resize browser viewport.
-- **Status:** `NOT_STARTED`
+- **Status:** `VERIFIED` *(Phase 8 verified: `ProtectedRoute.tsx`, `RoleGuard.tsx`, `Can`, responsive `AppLayout.tsx` with mobile drawer + live workspace credit pill + role badge, `DashboardPage.tsx` with live PostgreSQL lead statistics, `TeamPage.tsx`, and `UnauthorizedPage.tsx`; verified in `frontend/src/tests/auth.guards.test.tsx`.)*
 
 #### `REQ-31`: Paginated/Filterable Leads Portal, Audit Inspector Modal & Email Trigger
 - **Exact Functionality Required:**
@@ -452,7 +452,7 @@
 - **Security Implications:** Proper React escaping, role-gated buttons, clean handling of `403`, `422`, `429`, `502` backend responses.
 - **Required Tests:** End-to-end integration walkthrough + TypeScript strict compile.
 - **Demonstration:** Full UI walkthrough: create lead -> run live audit -> run cached audit -> send email -> verify status updates.
-- **Status:** `NOT_STARTED`
+- **Status:** `VERIFIED` *(Phase 8 verified: `LeadsPage.tsx` with debounced search, status/minScore/assignee filters, sorting, pagination, RBAC row actions, `LeadFormModal.tsx`, `AuditInspectorModal.tsx` with Live vs Redis-Cached badge, `ADMIN`/`MANAGER` Force Refresh toggle, SSL/HTTP/Lighthouse/CWV/raw JSONB inspection, `BulkAuditModal.tsx`, and built-in Outreach Email sender; verified in `frontend/src/tests/leads.audit.test.tsx`.)*
 
 #### `REQ-32`: Stripe Test Checkout Upgrade Flow & Admin Billing Console
 - **Exact Functionality Required:** Billing view displaying workspace credit balance, plan tier, credit pack upgrade cards launching Stripe Test Mode Checkout (`ADMIN`/`MANAGER`), checkout return banner (`?status=success` / `?status=cancelled`) refreshing credit balance, plus `ADMIN`-only Webhook Audit Log table and Manual Quota Override control.
@@ -463,7 +463,7 @@
 - **Security Implications:** No Stripe secret keys in frontend bundle; role-restricted controls.
 - **Required Tests:** Frontend build/typecheck + backend Supertest billing tests + live Stripe Test Mode flow verification.
 - **Demonstration:** Click upgrade pack -> redirect to Stripe Checkout -> trigger/complete webhook -> observe updated workspace credits and Webhook Audit Log row.
-- **Status:** `NOT_STARTED`
+- **Status:** `VERIFIED` *(Phase 8 verified: `BillingPage.tsx` wired to `/billing/summary`, `/billing/checkout`, `/billing/checkout/:sessionId` return verification (`?status=success&session_id=` / `?status=cancelled`), plus `ADMIN`-only Webhook Audit Logs, Credit Transactions Ledger, and Quota Override form; verified in `frontend/src/tests/auth.guards.test.tsx` and live Vite proxy check against local backend.)*
 
 #### `REQ-33`: Local Native Windows Infrastructure (PostgreSQL 17 + Windows-Compatible Redis — No Docker)
 - **Exact Functionality Required:** Run PostgreSQL and Redis natively on Windows without Docker or Docker Compose:

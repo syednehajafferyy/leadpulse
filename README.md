@@ -9,7 +9,7 @@ Production-structured, 100% strict TypeScript (`strict: true`) SaaS monorepo run
 - **Backend (`/backend`):** Node.js + Express 4 + Prisma ORM (PostgreSQL) + `ioredis` + Pino structured logging + Zod validation + Nodemailer + Stripe Test Mode SDK + Vitest & Supertest.
   - Strict layered architecture: `routes -> middlewares -> controllers -> services -> models` (zero Prisma imports in `routes/` or `controllers/`).
   - Security: `helmet()`, `100kb` payload caps, dynamic CORS whitelist with `credentials: true`, `bcryptjs` (12 rounds), 15m Access JWT + 7d `HttpOnly`/`SameSite=Strict` Refresh cookie with atomic rotation & token-family reuse revocation, Redis-backed route-specific rate limiters, XSS sanitization, and SSRF + DNS rebinding protection with IP-pinned probes & per-hop redirect revalidation.
-- **Frontend (`/frontend`):** React + Vite + Tailwind CSS + Axios + TanStack Query (strict TypeScript portal scheduled for Phase 8).
+- **Frontend (`/frontend`):** React 19 + Vite + Tailwind CSS v4 + Axios (in-memory JWT + single-flight 401 silent refresh concurrency queue) + TanStack Query + React Router v7 with RBAC route/component guards (`ADMIN`, `MANAGER`, `AGENT`), Dashboard, Leads/Audit Inspector/Bulk Audit/Outreach UI, Billing + ADMIN Console, and Team management.
 
 ---
 
@@ -130,6 +130,6 @@ When the backend server is running (`npm run dev:backend`, default port `4000`):
 
 ## Current Milestone Status
 
-- **Completed & Verified (Phases 0–7):** Strict TS monorepo, native Windows infra (`PostgreSQL 17` + `Memurai Redis`), Prisma schema/migrations/seed, JWT Auth + Refresh Rotation + Reuse Detection + RBAC, Workspace-Isolated Lead CRUD + Pagination/Filtering/Sorting, SSRF/DNS-pinned Audit Engine + PageSpeed v5 + Scoring + 24h Redis Cache + Atomic Credits, Branded HTML SMTP Outreach Email, Stripe Test Mode Checkout, Raw-Body Signature-Verified Idempotent Stripe Webhooks, ADMIN Billing Console, Interactive Swagger UI (`/api/docs`), OpenAPI 3.0.3 JSON (`/api/docs.json`), Postman v2.1 Collection, and automated documentation & security verification suite.
-- **Upcoming:** Phase 8 (Frontend TypeScript Portal), Phase 9 (End-to-End Verification & Final Rubric Audit).
+- **Completed & Verified (Phases 0–8):** Strict TS monorepo (backend + frontend), native Windows infra (`PostgreSQL 17` + `Memurai Redis`), Prisma schema/migrations/seed, JWT Auth + Refresh Rotation + Reuse Detection + RBAC, Workspace-Isolated Lead CRUD + Pagination/Filtering/Sorting, SSRF/DNS-pinned Audit Engine + PageSpeed v5 + Scoring + 24h Redis Cache + Atomic Credits, Branded HTML SMTP Outreach Email, Stripe Test Mode Checkout, Raw-Body Signature-Verified Idempotent Stripe Webhooks, ADMIN Billing Console, Interactive Swagger UI (`/api/docs`), OpenAPI 3.0.3 JSON (`/api/docs.json`), Postman v2.1 Collection, and the complete React/Vite strict TypeScript Frontend Portal with single-flight 401 silent refresh, RBAC guards, Dashboard, Leads/Audit Inspector/Bulk Audit/Outreach, Billing/ADMIN Console, Team view, and Vitest test suites.
+- **Upcoming:** Phase 9 (Final End-to-End Verification & 100-Point Rubric Audit).
 

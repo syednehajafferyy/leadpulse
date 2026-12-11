@@ -70,6 +70,22 @@ function extractRequestId(req: IncomingMessage): string {
   return 'unknown';
 }
 
+interface SerializedResponseLike {
+  readonly statusCode?: number;
+  readonly headers?: Readonly<Record<string, unknown>>;
+  readonly getHeader?: (name: string) => unknown;
+}
+
+function readResponseHeader(res: SerializedResponseLike, name: string): unknown {
+  if (typeof res.getHeader === 'function') {
+    return res.getHeader(name);
+  }
+  if (res.headers && typeof res.headers === 'object') {
+    return res.headers[name];
+  }
+  return undefined;
+}
+
 export function createHttpLoggerMiddleware(baseLogger: Logger = logger): HttpLogger {
   return pinoHttp({
     logger: baseLogger,
@@ -98,12 +114,12 @@ export function createHttpLoggerMiddleware(baseLogger: Logger = logger): HttpLog
           'x-request-id': req.headers['x-request-id'],
         },
       }),
-      res: (res: ServerResponse) => ({
+      res: (res: SerializedResponseLike) => ({
         statusCode: res.statusCode,
         headers: {
-          'content-type': res.getHeader('content-type'),
-          'set-cookie': res.getHeader('set-cookie'),
-          'x-request-id': res.getHeader('x-request-id'),
+          'content-type': readResponseHeader(res, 'content-type'),
+          'set-cookie': readResponseHeader(res, 'set-cookie'),
+          'x-request-id': readResponseHeader(res, 'x-request-id'),
         },
       }),
     },
