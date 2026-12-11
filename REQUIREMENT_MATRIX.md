@@ -152,7 +152,7 @@
 - **Security Implications:** Referential integrity prevents orphaned tokens/reports; `CHECK`/transactional guards prevent negative `auditCredits`.
 - **Required Tests:** `npx prisma validate`, `npm run db:migrate`, schema inspection tests verifying cascade deletes and unique constraints.
 - **Demonstration:** Inspect `schema.prisma` + generated SQL migration files.
-- **Status:** `IN_PROGRESS` *(Phase 2 code complete: `schema.prisma` validated, Prisma Client generated, `20261209000000_init/migration.sql` generated, `src/config/prisma.ts` + `src/models/*` built & unit-tested; live migration deployment against `leadpulse`/`leadpulse_test` pending `backend/.env` creation.)*
+- **Status:** `VERIFIED` *(Phase 2 live-verified on `leadpulse` and `leadpulse_test`: all 7 tables, 5 enums, 10 FKs with `ON DELETE CASCADE` on `RefreshToken -> User` and `AuditReport -> Lead`, and `src/models/*` mappers verified.)*
 
 #### `REQ-10`: Explicit Composite & Lookup Indexes
 - **Exact Functionality Required:** Define all required indexes explicitly in `schema.prisma` and verify in SQL migrations:
@@ -169,7 +169,7 @@
 - **Security Implications:** Prevents full-table scans under search/pagination load (DoS resilience) and guarantees atomic uniqueness on `WebhookEvent.externalEventId`.
 - **Required Tests:** Inspect generated SQL migration file + verify index existence via PostgreSQL `pg_indexes` query during DB verification.
 - **Demonstration:** Show `migration.sql` `CREATE INDEX` statements and explain query-plan rationale in `README.md`.
-- **Status:** `IN_PROGRESS` *(Phase 2 verified in DDL: all required indexes present in `schema.prisma` and `20261209000000_init/migration.sql`; live `pg_indexes` confirmation pending `npm run db:migrate` once `backend/.env` exists.)*
+- **Status:** `VERIFIED` *(Phase 2 live-verified via `pg_indexes` on both `leadpulse` and `leadpulse_test`: all 17 indexes exist, including `Lead_status_createdAt_idx`, `Lead_workspaceId_status_createdAt_idx`, `Lead_domain_idx`, `Lead_workspaceId_domain_idx`, `Lead_assignedToId_idx`, `RefreshToken_userId_expiresAt_idx`, and unique `WebhookEvent_externalEventId_key`.)*
 
 #### `REQ-11`: Versioned Migrations & Idempotent Seed Script (`db:migrate`, `db:seed`)
 - **Exact Functionality Required:** `npm run db:migrate` applies versioned SQL migrations cleanly against the local Windows PostgreSQL 17 database (`leadpulse`); `npm run db:seed` idempotently creates default workspace (`LeadPulse Demo Agency`, 25 starter credits), credentials for `ADMIN`, `MANAGER`, and `AGENT`, plus **15 realistic B2B leads** across varied statuses (`NEW`, `AUDITED`, `CONTACTED`, `CONVERTED`), scores, and agent assignments (plus sample historical audit reports for already-audited leads).
@@ -180,7 +180,7 @@
 - **Security Implications:** Seed credentials clearly marked as demo/dev-only; password hashes generated via real hashing helper (12 rounds).
 - **Required Tests:** Execute `npm run db:migrate` and `npm run db:seed` twice against local PostgreSQL 17 and verify exact row counts (3 users, 15 leads).
 - **Demonstration:** Verify `postgresql-x64-17` is running, execute `npm run db:migrate`, `npm run db:seed`, then query `/api/v1/leads`.
-- **Status:** `IN_PROGRESS` *(Phase 2 code complete: versioned SQL migration, DB target safety guard `verify-db-target.ts` enforcing `leadpulse`/`leadpulse_test` only, and idempotent `seed.ts` for 3 role users + 15 B2B leads implemented and strict-typechecked; live execution blocked only on creating `backend/.env` with local PostgreSQL password.)*
+- **Status:** `VERIFIED` *(Phase 2 live-verified: `20261209000000_init` migrated cleanly on both `leadpulse` and `leadpulse_test` with safety-guard target checks; `npm run db:seed` executed twice against `leadpulse` only with zero duplicates — `1` workspace (`25` credits, `PRO`), `3` role users, `15` leads, `9` audit reports, `1` credit transaction; `leadpulse_test` confirmed untouched at `0` rows.)*
 
 ---
 
